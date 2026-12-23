@@ -118,6 +118,9 @@ The app needs a server that is always running, so it fits Railway as it is. It d
 ## How the chat works
 
 - **Talking:** just speak. Elvo answers soon after you pause, then listens again. You can talk over it at any time, like on a real call: say "stop" and it goes quiet and listens, or ask something new and it drops the old answer. **Stop talking** and tapping the character do the same. If it interrupts itself, lower the volume or use headphones.
+- **Hold to talk:** best in a noisy room. Keep the button pressed while you talk, and let go to send, up to 15 seconds. The space bar works too when the button is selected. After the first use Elvo listens only while it is pressed. Press **Hands-free** to go back.
+- **Raise hand:** press it while Elvo talks. Elvo stops, nods and listens to what you say, then the hand goes down. It also goes down after 10 quiet seconds.
+- **Background noise:** Elvo only reacts to sounds with the pitch of a voice, so bangs, traffic, water and rustling are ignored. What Whisper doubts is speech is dropped too. A television or other people talking nearby are voices, so they can still be heard: turn them down, sit close to the microphone, or press **Mute**. If soft voices are missed, lower `VOICE` in `web/app.js`; if noise gets through, raise it.
 - **Typing:** press **Type**. This also works without a microphone.
 - **Language:** detected from your voice by `whisper-large-v3-turbo` on Groq, for each thing you say. The page shows which one it heard. Short words can be mistaken for a similar language. The greeting uses the browser's language if it is Hindi or Gujarati, otherwise English.
 - **View:** the call shows the full body. Press **Close up** for a nearer view, and **Full body** to go back.
