@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elvo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2e2150;--soft:#5d4d85;--violet:#6a4bc4;--lilac:#e4d5fa;--peach:#ffeadf;--glow:#ffe9a8;--paper:#fffaf7}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--peach);color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{cursor:pointer;border:0;min-height:44px}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.stage{position:relative;height:100%;min-height:750px;max-height:1000px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(340px,430px);gap:0 24px;padding:16px max(4vw,16px) 20px;background:var(--peach) url(background.jpg) 50% 42%/cover;overflow:hidden}
+.actor{position:relative;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:end center}
+.actor canvas{position:relative;display:block;height:100%;max-width:120%;aspect-ratio:1536/1618;object-fit:contain}
+.actor::before{content:"";position:absolute;left:50%;bottom:0;width:min(46%,380px);height:7%;transform:translateX(-52%);background:radial-gradient(closest-side,#8b68c266,#8b68c200)}
+.state{position:absolute;left:0;top:0;margin:0;padding:6px 16px;border-radius:99px;background:#fffaf7e0;font-size:15px;font-weight:700;color:var(--soft)}
+.talk{display:flex;flex-direction:column;gap:18px;justify-content:center;min-height:0}
+h1{margin:0;font-size:34px;line-height:1.05;font-weight:600;text-wrap:balance}
+[hidden]{display:none!important}
+h1,h2,label,button{font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:500}
+h2,label{display:block;margin:0 0 8px;font-size:18px}
+form{margin:0}
+textarea{display:block;width:100%;margin-bottom:10px;padding:10px 16px;border:2px solid var(--lilac);border-radius:18px;background:var(--paper);color:inherit;font:inherit;resize:none}
+button:disabled{opacity:.5;cursor:default}
+button{font-size:16px;color:inherit}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{background:var(--paper);border-radius:99px;padding:0 17px}
+.row button:not([aria-pressed=true]):hover{background:#fff}
+.row [aria-pressed=true]{background:var(--violet);color:#fff}
+.row.main button{background:var(--ink);color:#fff;padding:0 22px;min-height:50px}
+.row.main button:not(#x):hover{background:#43316f}
+#mouth button{padding:0 13px;min-width:48px}
+#note{margin:0;font-size:15px;font-weight:700}
+#note:empty{display:none}
+.view{display:flex;flex-direction:column;gap:16px;min-height:0}
+#controls{gap:14px}
+.lead{margin:0;font-size:20px}
+.small{margin:0;font-size:13px;line-height:1.4;color:var(--soft)}
+.link{align-self:start;padding:0;background:none;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.tap{min-height:76px;border-radius:99px;background:var(--violet);color:#fff;font-size:28px}
+.tap:hover:not(:disabled){background:#5b3db3}
+.tap{display:flex;align-items:center;justify-content:center;gap:12px}
+.tap svg{width:34px}
+.stage{isolation:isolate}
+.stage::before{content:"";position:absolute;z-index:-1;inset:-4%;background:inherit;animation:drift 26s ease-in-out infinite alternate}
+.call{position:relative}
+@keyframes drift{to{transform:scale(1.07) translate(1.2%,-1%)}}
+[data-view=call]{grid-template:minmax(0,1fr)/minmax(0,1fr);height:100dvh;min-height:480px;max-height:none;padding:0}
+[data-view=call] .talk{display:none}
+[data-view=call] .state{left:18px;top:62px}
+[data-view=call] .actor{grid-area:1/1;place-items:start center;overflow:hidden;animation:arrive .9s cubic-bezier(.2,.8,.3,1)}
+[data-view=call] .actor::before{left:50%;top:4%;bottom:auto;width:min(92vw,86vh);height:min(92vw,86vh);transform:translateX(-50%) scale(calc(.85 + var(--talking,0)*.35));background:radial-gradient(closest-side,#fff9 30%,#fff0);transition:transform .12s}
+[data-view=call] canvas{height:128%;max-width:none;margin-top:3vh;animation:sway 9s ease-in-out infinite alternate;cursor:pointer}
+@keyframes arrive{from{opacity:.3;transform:scale(.86)}}
+@keyframes sway{from{transform:rotate(-.6deg)}to{transform:rotate(.6deg) scale(1.015)}}
+.call{grid-area:1/1;display:grid;grid-template-rows:auto 1fr auto auto auto auto;justify-items:center;gap:10px;padding:18px 18px calc(18px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(#0000 62%,#2e2150a6)}
+.call>*{pointer-events:auto}
+header{justify-self:start;max-width:calc(100% - 126px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:Fredoka,Nunito,sans-serif;font-weight:500}
+header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
+.live{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.live i{width:9px;height:9px;border-radius:50%;background:#d6325c;animation:beat 1.3s infinite}
+@keyframes beat{50%{opacity:.25}}
+.you{position:absolute;right:18px;top:18px;width:112px;height:84px;display:flex;align-items:center;justify-content:center;gap:5px;padding-bottom:18px;border-radius:20px;background:#2e2150d9;color:#fff;border:3px solid #0000}
+.you.on{border-color:#7ee0a8}
+.you.off{opacity:.6}
+.you i{width:7px;height:calc(7px + var(--mic,0)*34px);border-radius:9px;background:#fff;transition:height .08s}
+.you i:nth-child(even){height:calc(7px + var(--mic,0)*22px)}
+.you b{position:absolute;bottom:5px;font-size:13px}
+.words{grid-row:3;max-width:min(760px,100%);text-align:center}
+.words p{margin:0 auto 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
+.words p:empty,.words:has(~.typing:not([hidden])){display:none}
+#said{padding:5px 14px;border-radius:14px;background:#6a4bc4e6;color:#fff;font-size:15px}
+#answer{padding:10px 20px;border-radius:20px;background:#fffaf7f2;font-size:clamp(18px,2.4vw,24px);line-height:1.35;font-weight:700}
+#call-note{grid-row:4;margin:0;padding:8px 16px;border-radius:14px;background:#fff1c9;font-size:15px;font-weight:700}
+#call-note:empty{display:none}
+.typing{grid-row:5;width:min(560px,100%);padding:12px;border-radius:24px;background:#fffaf7f2}
+#log{max-height:24vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+#log p{margin:0;max-width:85%;padding:7px 14px;border-radius:16px;overflow-wrap:anywhere}
+.friend{align-self:start;background:var(--lilac)}
+.child{align-self:end;background:var(--violet);color:#fff}
+#ask{display:flex;gap:8px}
+#question{flex:1;min-height:48px;padding:0 18px;border:2px solid var(--lilac);border-radius:99px;background:#fff;color:inherit;font:inherit}
+#send{border-radius:99px;padding:0 20px;background:var(--ink);color:#fff}
+.bar{grid-row:6;display:flex;gap:clamp(8px,2.5vw,20px)}
+.bar button{display:grid;justify-items:center;gap:4px;width:80px;padding:0;background:none;color:#fff;font-size:14px;text-shadow:0 1px 4px #2e2150}
+.bar svg{width:60px;height:60px;padding:17px;border-radius:50%;background:#fffaf7;color:var(--ink);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bar button:hover svg{background:#fff}
+.bar [aria-pressed=true] svg{background:var(--violet);color:#fff}
+.slash{display:none}[aria-pressed=true] .slash{display:block}
+#end svg,#end:hover svg{background:#d6325c;color:#fff;padding:14px}
+/* Calling: Elvo's face in a round picture with rings around it. Answering opens the picture into the full view.
+   app.js measures the face and sets --x, --y (face), --cx, --cy, --r (picture, on the screen) and --s (size). */
+.stage::after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(#4a3391f2,#2e2150f7);opacity:0;pointer-events:none;transition:opacity .7s}
+.ringing::after{opacity:1;transition:none}
+[data-view=call].ringing .actor{animation:none;background:#e4d5fa;transform-origin:var(--x) var(--y);transform:translate(calc(var(--cx) - var(--x)),calc(var(--cy) - var(--y))) scale(var(--s));clip-path:circle(calc(var(--r)/var(--s)) at var(--x) var(--y))}
+[data-view=call].answered .actor{transform-origin:var(--x) var(--y);animation:answer .8s cubic-bezier(.6,0,.2,1) backwards}
+@keyframes answer{
+ from{background:#e4d5fa;box-shadow:0 0 0 100vmax #e4d5fa;transform:translate(calc(var(--cx) - var(--x)),calc(var(--cy) - var(--y))) scale(var(--s));clip-path:circle(calc(var(--r)/var(--s)) at var(--x) var(--y))}
+ to{background:#e4d5fa00;box-shadow:0 0 0 100vmax #e4d5fa00;transform:none;clip-path:circle(150vmax at var(--x) var(--y))}
+}
+.ringing :is(header,.you,.zoom,.words,.state,#mute,#type,#hush){display:none}
+.ringing .call{background:none}
+.ringer{position:absolute;inset:0;color:#fff;text-align:center;pointer-events:none!important}
+.stage:not(.ringing) .ringer{display:none}
+.ringer i{position:absolute;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--r));width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;border:3px solid #e4d5fa;opacity:0;animation:pulse 2.4s ease-out infinite}
+.ringer i:first-child{opacity:1;border-color:#fff;animation:none}
+.ringer i:nth-child(3){animation-delay:.8s}.ringer i:nth-child(4){animation-delay:1.6s}
+@keyframes pulse{from{opacity:.8;transform:none}to{opacity:0;transform:scale(1.75)}}
+.ringer div{position:absolute;left:0;right:0;top:calc(var(--cy) + var(--r) + 28px);font-family:Fredoka,Nunito,sans-serif;font-weight:500;text-shadow:0 1px 6px #2e2150}
+.ringer b{display:block;font-size:36px;line-height:1.2;font-weight:600}
+.ringer p{margin:4px 0 0;font-size:19px}
+.ringer p span{animation:dot 1.5s infinite}
+.ringer p span:nth-of-type(2){animation-delay:.25s}.ringer p span:nth-of-type(3){animation-delay:.5s}
+@keyframes dot{0%,20%{opacity:.15}50%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){*,::before{animation:none!important;transition:none!important}}
+@media(max-width:520px){[data-view=call] .state{top:108px}}
+/* What Elvo says on the home page, beside the head. */
+.invite{position:absolute;left:66%;top:9%;margin:0;max-width:min(32%,340px);padding:14px 20px;border-radius:24px 24px 24px 6px;background:#fffaf7f2;box-shadow:0 8px 24px #6a4bc42e;font-size:clamp(17px,1.5vw,21px);line-height:1.35;font-weight:700;pointer-events:none;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+.invite:empty,.stage:not([data-view=home]) .invite{display:none}
+@keyframes pop{from{opacity:0;transform:scale(.8)}}
+/* Full body: the whole character stands clear of the header, words and buttons. */
+.zoom{position:absolute;right:18px;top:112px;width:112px;border-radius:99px;background:#fffaf7e6;font-size:15px}
+.zoom:hover{background:#fff}
+.full .actor{--foot:132px;padding:24px 0 var(--foot)}
+.full .actor canvas{height:100%;max-width:120%;margin:0;transform-origin:50% 100%}
+.full .actor::after{content:"";position:absolute;z-index:-1;left:50%;bottom:calc(var(--foot) - 8px);width:min(60vw,380px);height:44px;transform:translateX(-52%);background:radial-gradient(closest-side,#5d3d9666,#5d3d9600)}
+@media(min-aspect-ratio:4/3){
+ .full :is(.words,#call-note,.typing){justify-self:end;width:min(420px,calc(50vw - 40dvh + 40px))}
+ .full #answer{font-size:clamp(17px,1.6vw,22px)}
+}
+@media(max-aspect-ratio:4/3){
+ .full .actor{--foot:300px;padding-top:150px}
+ .full:has(.typing:not([hidden])) .actor{--foot:410px}
+ .full #answer{max-height:136px;overflow-y:auto}
+}
+@media(max-width:820px){
+ .stage:not([data-view=call]){grid-template:44vh auto/minmax(0,1fr);height:auto;min-height:100%;max-height:none;gap:16px}
+ .talk{justify-content:start}h1{position:absolute;right:16px;top:20px;font-size:20px;max-width:7em;text-align:end}
+ .invite{left:50%;top:auto;bottom:0;width:max-content;max-width:92%;translate:-50% 0;border-radius:20px;font-size:16px;padding:10px 16px;text-align:center}
+}
+</style>
+</head>
+<body>
+<main class="stage" id="stage" data-view="home">
+  <div class="actor">
+    <canvas id="character" role="img" aria-label="Elvo, a lavender cartoon character with the letter e on each palm"></canvas>
+    <p class="state" id="state" role="status">Waking up</p>
+    <p class="invite" id="invite" aria-live="polite"></p>
+  </div>
+  <section class="talk" aria-label="Chat and controls">
+    <h1>Meet Elvo</h1>
+
+    <div class="view" id="home">
+      <p class="lead">Call and talk in your own language. Elvo listens and answers in the same one.</p>
+      <button type="button" class="tap" id="start" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h7A2.5 2.5 0 0 1 15 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 16.5zM16.5 10.5 21 7.5v9l-4.5-3z" fill="currentColor"/></svg>
+        Tap to call</button>
+      <p class="small">Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to Groq to turn it into words. This app does not save the recording.</p>
+      <button type="button" class="link" id="open-controls">Moves, moods and speech test</button>
+    </div>
+
+    <div class="view" id="controls" hidden>
+      <button type="button" class="link" id="close-controls">Back</button>
+    <form id="say">
+      <label for="text">What should I say?</label>
+      <textarea id="text" rows="2" maxlength="300" dir="auto" placeholder="Hello! नमस्ते! નમસ્તે!"></textarea>
+      <div class="row main">
+        <button type="submit" id="speak">Speak</button>
+        <button type="button" id="stop" disabled>Stop</button>
+      </div>
+    </form>
+    <div class="row main">
+      <button type="button" id="show" aria-pressed="false">Play all moves</button>
+    </div>
+    <div><h2>Moves</h2><div class="row" id="mode"></div></div>
+    <div><h2>Gestures</h2><div class="row" id="gesture"></div></div>
+    <div><h2>Moods</h2><div class="row" id="mood"></div></div>
+    <div><h2>Mouth shapes</h2><div class="row" id="mouth"></div></div>
+    </div>
+    <p id="note" role="alert"></p>
+  </section>
+
+  <section class="call" id="call" aria-label="Live call" hidden>
+    <div class="ringer"><i></i><i></i><i></i><i></i><div role="status"><b>Elvo</b><p id="ring-state"></p></div></div>
+    <header><b>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><span id="tongue" hidden></span></header>
+    <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
+    <button type="button" class="zoom" id="zoom">Close up</button>
+    <div class="words" aria-live="polite"><p id="said"></p><p id="answer"></p></div>
+    <p id="call-note" role="alert"></p>
+    <div class="typing" id="typing" hidden>
+      <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
+      <form id="ask">
+        <input id="question" maxlength="300" dir="auto" autocomplete="off" aria-label="Your message" placeholder="Type here">
+        <button type="submit" id="send">Send</button>
+      </form>
+    </div>
+    <div class="bar">
+      <button type="button" id="mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span>Mute</span></button>
+      <button type="button" id="type" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Type</span></button>
+      <button type="button" id="hush"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg><span>Stop talking</span></button>
+      <button type="button" id="end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c5-5 13-5 18 0l-2.5 3-4-1.500V13a9 9 0 0 0-5 0v2.5L5.5 17z" fill="currentColor"/></svg><span>End</span></button>
+    </div>
+  </section>
+</main>
+<script src="rive/rive.js"></script>
+<script src="character.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

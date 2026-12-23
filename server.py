@@ -1,0 +1,210 @@
+"""Milestone 3: a live call with the cartoon character. Needs only Python, no packages. Runs without keys too."""
+
+import base64
+import hmac
+import json
+import os
+import sys
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from brain import Brain
+from ears import GROQ, KINDS, Ears
+from voice import MAX_LETTERS, ROOT, Voice, VoiceError, read_env
+
+WEB = Path(__file__).resolve().parent / "web"
+MAX_BODY = 20_000
+MAX_SOUND = 2_000_000
+
+
+class Public:
+    """The rules when the app is on the internet: its address, one shared password, and limits on spending.
+    The counts are kept in memory, so a restart sets them back to zero."""
+
+    def __init__(self, domain, password, daily=500, per_minute=40, clock=time.time):
+        if len(password) < 12:
+            raise ValueError("Set APP_PASSWORD to 12 or more characters before putting the app online.")
+        if daily < 1:
+            raise ValueError("DAILY_LIMIT must be 1 or more.")
+        self.domain, self.password = domain.lower(), password.encode()
+        self.daily, self.per_minute, self.clock = daily, per_minute, clock
+        self.lock, self.counts = threading.Lock(), {}
+
+    @classmethod
+    def from_env(cls, path=ROOT / ".env"):
+        """None when there is no domain: then the app only works on this computer."""
+        values = read_env(path)
+        get = lambda name, other="": os.getenv(name) or values.get(name) or other
+        domain = get("APP_DOMAIN", os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("RAILWAY_PUBLIC_DOMAIN", ""))
+        return cls(domain, get("APP_PASSWORD"), int(get("DAILY_LIMIT", "500"))) if domain else None
+
+    def knows(self, header):
+        """True if the browser sent the right password. Any user name will do."""
+        try:
+            kind, _, code = header.partition(" ")
+            password = base64.b64decode(code, validate=True).partition(b":")[2]
+        except ValueError:
+            return False
+        return kind.lower() == "basic" and hmac.compare_digest(password, self.password)
+
+    def spend(self, path):
+        """Counts one paid request. Gives the reason if there may be no more."""
+        now = self.clock()
+        with self.lock:
+            for seconds, most, problem in (
+                (86400, self.daily, "That is all for today. Please come back tomorrow."),
+                (60, self.per_minute, "I need a little rest. Wait a minute, then try again."),
+            ):
+                period, used = self.counts.get((path, seconds), (None, 0))
+                if period == now // seconds and used >= most:
+                    return problem
+            for seconds in (86400, 60):
+                period, used = self.counts.get((path, seconds), (None, 0))
+                self.counts[path, seconds] = (now // seconds, used + 1 if period == now // seconds else 1)
+        return None
+
+
+class Handler(SimpleHTTPRequestHandler):
+    timeout = 60  # seconds without any data, so a stuck visitor does not hold the server
+    # Set here because Windows can report the wrong type for some of these.
+    extensions_map = SimpleHTTPRequestHandler.extensions_map | {
+        ".js": "text/javascript",
+        ".wasm": "application/wasm",
+        ".riv": "application/octet-stream",
+    }
+
+    def __init__(self, *args, voice, brain, ears, public=None, **kwargs):
+        self.public = public
+        self.voice, self.brain, self.ears = voice, brain, ears
+        super().__init__(*args, **kwargs)
+
+    def locked(self):
+        """Asks for the password and gives True if the visitor has not sent it."""
+        if not self.public or self.public.knows(self.headers.get("Authorization", "")):
+            return False
+        self.close_connection = True
+        self.reply(401, {"error": "Reload the page and enter the password."}, {"WWW-Authenticate": 'Basic realm="Elvo", charset="UTF-8"'})
+        return True
+
+    def do_HEAD(self):
+        if not self.locked():
+            super().do_HEAD()
+
+    def do_GET(self):
+        if self.path == "/health":  # the host asks this to see that the app is running
+            return self.reply(200, {"ok": True})
+        if self.locked():
+            return
+        if self.path == "/api/status":
+            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS})
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        if self.locked():
+            return
+        routes = {
+            "/api/speak": lambda data: self.voice.speak(data["text"]),
+            "/api/chat": lambda data: self.brain.reply(data["messages"]),
+        }
+        listening = self.path == "/api/listen"
+        if self.path not in routes and not listening:
+            return self.reply(404, {"error": "Not found."})
+        # Other websites must not be able to spend the credits: they cannot send JSON or sound here
+        # without the browser asking first, and they cannot pretend to be this address.
+        host = self.headers.get("Host", "").rsplit(":", 1)[0].lower()
+        if host not in ([self.public.domain] if self.public else ["localhost", "127.0.0.1"]) or self.headers.get_content_type() not in (KINDS if listening else ["application/json"]):
+            return self.reply(403, {"error": "Not allowed."})
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+            if not 0 <= size <= (MAX_SOUND if listening else MAX_BODY):
+                raise ValueError
+            data = self.rfile.read(size)
+            if listening:
+                if problem := self.over_limit():
+                    return self.reply(429, {"error": problem})
+                return self.answer(lambda: self.ears.hear(data, self.headers.get_content_type()))
+            data = json.loads(data)
+            name, kind = ("text", str) if self.path == "/api/speak" else ("messages", list)
+            if not isinstance(data[name], kind):
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            return self.reply(400, {"error": "The text could not be read."})
+        if problem := self.over_limit():
+            return self.reply(429, {"error": problem})
+        if self.path == "/api/speak":
+            return self.stream(routes[self.path](data))
+        self.answer(lambda: routes[self.path](data))
+
+    def over_limit(self):
+        return self.public and self.public.spend(self.path)
+
+    def stream(self, pieces):
+        """Sends each piece of speech as one line of JSON, as soon as it is ready."""
+        try:
+            first = next(pieces)
+        except VoiceError as error:
+            self.log_message("%s", error)
+            return self.reply(error.status, {"error": str(error)})
+        send = lambda data: self.wfile.write(json.dumps(data).encode() + b"\n")
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        try:
+            self.end_headers()
+            send(first)
+            try:
+                for piece in pieces:
+                    send(piece)
+            except VoiceError as error:
+                self.log_message("%s", error)
+                send({"error": str(error)})
+        except ConnectionError:
+            pass  # the child interrupted, so the rest is not needed
+
+    def answer(self, work):
+        try:
+            self.reply(200, work())
+        except VoiceError as error:
+            self.log_message("%s", error)
+            self.reply(error.status, {"error": str(error)})
+
+    def reply(self, status, data, headers={}):
+        body = json.dumps(data).encode()
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            self.close_connection = True  # Stop was pressed before the answer came
+
+
+def make_server(port, voice=None, brain=None, ears=None, public=None):
+    return ThreadingHTTPServer(("0.0.0.0" if public else "127.0.0.1", port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain or Brain(), ears=ears or Ears(), public=public))
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8000"))
+    try:
+        public = Public.from_env()
+    except ValueError as error:
+        sys.exit(f"Not started. {error}")
+    voice, brain = Voice.from_env(), Brain.from_env()
+    ears = Ears(next((key for service, key in brain.services if service is GROQ), ""))
+    with make_server(port, voice, brain, ears, public) as server:
+        print("Demo mode: add your ElevenLabs key to .env for a real voice." if voice.demo else "ElevenLabs key found.")
+        print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")
+        print(f"Online at https://{public.domain}, with a password." if public else f"Open http://localhost:{port} in your browser. Press Ctrl+C to stop.")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("Stopped.")

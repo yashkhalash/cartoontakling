@@ -1,0 +1,507 @@
+// Live call, speech, and the buttons that set the character's moves, moods and mouth shapes.
+(async () => {
+  const $ = id => document.getElementById(id);
+  const MODES = { idle: 'Resting', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' };
+  const MOODS = { happy: 'Happy', excited: 'Excited', caring: 'Caring', surprised: 'Surprised' };
+  const MOUTHS = { closed: 'Closed', aa: 'aa', ah: 'ah', ee: 'ee', oh: 'oh', oo: 'oo', fv: 'f v', ll: 'l', ss: 's', rr: 'r', kk: 'k' };
+  const TALK = ['ah', 'll', 'oh', 'closed', 'ee', 'ss', 'aa', 'rr', 'oo', 'closed', 'fv', 'aa', 'kk', 'oh', 'closed', 'closed'];
+  const TOUR = [ // move, mood, seconds, wave
+    ['idle', 'happy', 2.6, true], ['listening', 'happy', 2.2], ['thinking', 'happy', 2.2], ['talking', 'happy', 3],
+    ['talking', 'excited', 3], ['idle', 'surprised', 2], ['talking', 'caring', 3], ['idle', 'happy', 2.4, true],
+  ];
+  const RING = 2300; // milliseconds from one ring to the next. The call is answered after the second
+  const FACE = { x: 20, y: -385, r: 400 }; // the face in the character picture, measured from its middle
+  let character, tourTimer = null;
+  const HELLO = {
+    en: "Hi friend! I'm Elvo, your computer cartoon buddy. What shall we talk about?",
+    hi: 'नमस्ते दोस्त! मैं एल्वो हूँ, तुम्हारी कंप्यूटर वाली कार्टून दोस्त। हम क्या बात करें?',
+    gu: 'કેમ છો મિત્ર! હું એલ્વો છું, તમારી કમ્પ્યુટરવાળી કાર્ટૂન દોસ્ત. આપણે શું વાત કરીએ?',
+  };
+  // Said on the home page, one after another, until the child calls. The first is the hello. Elvo cannot hear yet, so these are
+  // things to play along with, not questions that need an answer. Each is bought from ElevenLabs once for each time the page is opened.
+  const INVITE = {
+    en: ["Hi there! I'm Elvo. I'm so happy to see you!", "Let's talk together! Tap the big purple button to call me!",
+      "Let's play! Can you roar like a lion? One, two, three, roar!", 'Guess what! An octopus has three hearts. Wow!',
+      'I love animals, stories and funny jokes! Tap the purple button and pick one!', 'Can you jump like a frog? Hop, hop, hop!',
+      "Did you know? A giraffe's tongue is purple, almost like me!", "I'm here when you want to talk. Just tap the big purple button!"],
+    hi: ['नमस्ते! मैं एल्वो हूँ। तुम्हें देखकर बहुत खुशी हुई!', 'चलो बातें करते हैं! मुझे कॉल करने के लिए बड़ा बैंगनी बटन दबाओ!',
+      'चलो खेलते हैं! शेर की तरह दहाड़ो! एक, दो, तीन, दहाड़!', 'पता है? ऑक्टोपस के तीन दिल होते हैं। अरे वाह!',
+      'मुझे जानवर, कहानियाँ और चुटकुले पसंद हैं! बैंगनी बटन दबाओ और एक चुनो!', 'मेंढक की तरह कूदो! टर्र, टर्र, टर्र!',
+      'पता है? जिराफ़ की जीभ बैंगनी होती है, लगभग मेरे जैसी!', 'जब बात करने का मन हो, मैं यहीं हूँ। बस बड़ा बैंगनी बटन दबाओ!'],
+    gu: ['કેમ છો! હું એલ્વો છું. તમને જોઈને બહુ ખુશી થઈ!', 'ચાલો વાતો કરીએ! મને કૉલ કરવા મોટું જાંબલી બટન દબાવો!',
+      'ચાલો રમીએ! સિંહની જેમ ગર્જના કરો! એક, બે, ત્રણ, ગર્જના!', 'ખબર છે? ઑક્ટોપસને ત્રણ હૃદય હોય છે. અરે વાહ!',
+      'મને પ્રાણીઓ, વાર્તાઓ અને જોક્સ ગમે છે! જાંબલી બટન દબાવો અને એક પસંદ કરો!', 'દેડકાની જેમ કૂદો! ડ્રાઉં, ડ્રાઉં, ડ્રાઉં!',
+      'ખબર છે? જિરાફની જીભ જાંબલી હોય છે, લગભગ મારા જેવી!', 'વાત કરવાનું મન થાય ત્યારે હું અહીં જ છું. બસ મોટું જાંબલી બટન દબાવો!'],
+  };
+  const RESTS = [5, 12, 25]; // seconds of quiet after a line: the first time through the list, the second, and later
+  let sound = null, speech = null, resting = ''; // audio player, the line being fetched or played, the note between lines
+
+  // A silent stand-in for speech: a new mouth shape every 110 ms.
+  const pretendTalk = () => TALK[Math.floor(performance.now() / 110) % TALK.length];
+
+  let fullBody = true;
+  const press = (group, name) => { for (const b of $(group).children) b.setAttribute('aria-pressed', String(b.dataset.name === name)); };
+  function setMode(name, talk = pretendTalk) {
+    character.setMode(name); character.followMouth(name === 'talking' ? talk : null);
+    $('state').textContent = MODES[name]; press('mode', name); press('mouth', name === 'talking' ? null : 'closed');
+  }
+  function setMood(name) { character.setMood(name); press('mood', name); }
+  function setMouth(name) { setMode('idle'); character.setMouth(name); press('mouth', name); }
+
+  function stopTour() { clearTimeout(tourTimer); tourTimer = null; $('show').textContent = 'Play all moves'; $('show').setAttribute('aria-pressed', 'false'); }
+  function tour(step = 0) {
+    if (step === TOUR.length) return stopTour();
+    const [mode, mood, seconds, wave] = TOUR[step];
+    setMode(mode); setMood(mood); if (wave) character.gesture('wave');
+    $('show').textContent = 'Stop'; $('show').setAttribute('aria-pressed', 'true');
+    tourTimer = setTimeout(tour, seconds * 1000, step + 1);
+  }
+
+  let voiceMeter = null, volume = null;
+  // Passes the sound of the microphone on, in pieces of about 40 ms.
+  const TAPE = `registerProcessor('tape', class extends AudioWorkletProcessor {
+    constructor() { super(); this.part = new Float32Array(2048); this.at = 0; }
+    process([[sound]]) {
+      if (sound) { this.part.set(sound, this.at); this.at += sound.length; }
+      if (this.at >= 2048) { this.port.postMessage(this.part.slice()); this.at = 0; }
+      return true;
+    }
+  })`;
+  let tapeReady = null;
+  function wakeSound() {
+    if (!sound) { sound = new AudioContext(); voiceMeter = sound.createAnalyser(); volume = sound.createGain(); volume.connect(sound.destination); volume.connect(voiceMeter);
+      tapeReady = sound.audioWorklet.addModule(URL.createObjectURL(new Blob([TAPE], { type: 'text/javascript' }))); }
+    sound.resume();
+  }
+
+  // How loud the sound is now, from 0 to 1.
+  function loudness(meter) {
+    const wave = new Float32Array(1024); meter.getFloatTimeDomainData(wave);
+    return Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
+  }
+
+  // The mouth shape for this moment of the sound. mouths is [[start second, shape], ...] in time order.
+  function mouthAt(mouths, seconds) {
+    let shape = 'closed';
+    for (const [start, name] of mouths) { if (start > seconds) break; shape = name; }
+    return shape;
+  }
+
+  // Reads one JSON object per line, as they arrive.
+  async function* lines(body) {
+    const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      text += value;
+      const ready = text.split('\n'); text = ready.pop();
+      for (const line of ready) yield JSON.parse(line);
+    }
+  }
+
+  async function decode({ audio, format }) {
+    const { buffer } = Uint8Array.from(atob(audio), c => c.charCodeAt(0));
+    if (format === 'file') return sound.decodeAudioData(buffer);
+    const samples = Float32Array.from(new Int16Array(buffer), x => x / 32768); // pcm_24000
+    const result = sound.createBuffer(1, samples.length, 24000);
+    result.copyToChannel(samples, 0);
+    return result;
+  }
+
+  function stopSpeech(finished = false) {
+    if (!speech) return;
+    const { request, sources, done } = speech; speech = null;
+    request.abort(); for (const source of sources) source.stop();
+    $('speak').disabled = false; $('stop').disabled = true;
+    setMode('idle'); done(finished);
+  }
+
+  // Says the text. Gives true when it was said to the end, false when it was stopped or failed.
+  // `kept`: an empty list is filled with the sound, and a full one is played again without asking ElevenLabs.
+  function speak(text, kept) {
+    return new Promise(done => { say(text, done, kept); });
+  }
+  async function* fetchSpeech(text, signal) {
+    const reply = await fetch('api/speak', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal,
+    }).catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
+    if (!reply.ok) throw new Error((await reply.json()).error);
+    for await (const part of lines(reply.body)) {
+      if (part.error) throw new Error(part.error);
+      yield { audio: await decode(part), mouths: part.mouths };
+    }
+  }
+  async function say(text, done, kept) {
+    stopTour(); stopSpeech(); setMode(call ? 'thinking' : 'idle');
+    const mine = speech = { request: new AbortController(), sources: [], done };
+    $('speak').disabled = true; $('stop').disabled = false;
+    note(); if (!call) $('state').textContent = 'Getting ready';
+    try {
+      // Started inside the click, because browsers block sound that starts later.
+      wakeSound();
+      let mouths = [], begin = 0, next = 0, playing = 0, complete = false;
+      const finish = () => { if (speech === mine && complete && !playing) stopSpeech(true); };
+      const parts = [];
+      for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal)) {
+        if (speech !== mine) return;
+        const { audio } = part; mouths = part.mouths; parts.push(part);
+        const source = sound.createBufferSource();
+        source.buffer = audio; source.connect(volume);
+        source.onended = () => { playing--; finish(); };
+        const start = Math.max(next, sound.currentTime + (next ? 0.02 : 0.1)); // straight after the piece before
+        if (next) begin += start - next; // the next piece came late, so the mouth waits too
+        else begin = start + (sound.outputLatency || 0); // when the first sound is heard
+        source.start(start); next = start + audio.duration; playing++;
+        mine.sources.push(source);
+        if (mine.sources.length === 1) { setMode('talking', () => mouthAt(mouths, sound.currentTime - begin)); character.perform(text); }
+      }
+      if (kept && !kept.length) kept.push(...parts); // only a whole line is kept
+      complete = true; finish();
+    } catch (error) {
+      if (speech !== mine) return; // stopped on purpose
+      stopSpeech(); note(error.message);
+    }
+  }
+
+  // ---- live call
+
+  const TICK = 50, SPEECH = 250, PAUSE = 650, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
+  let call = null, history = [], turn = null;
+  let mic = null; // { stream, meter, muted, levels, floor, leak, tape, length }: tape holds the last seconds of sound
+  let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age }. from is its place on the tape
+  let cutIn = null; // the same, while the child may be starting to talk over the character
+  let hearing = null; // what is being turned into text now
+  let echo = 0; // how loud the character was just now
+
+  // "Stop" in the languages we know. It ends the talking, and gets no answer. Other languages go to the AI.
+  const STOP = new Set(('stop stopp wait quiet enough hush shush shh pause shut halt para basta silencio arrête ' +
+    'रुको रुक रुकिए रुकिये बस चुप ठहरो स्टॉप બસ રોકો રોકાઓ થોભો ચૂપ ઊભા ઉભા સ્ટોપ').split(' '));
+  const POLITE = new Set(('please talking now it ok okay hey be up just a moment minute no por favor ' +
+    'जाओ जाइए करो हो अब प्लीज़ प्लीज જાઓ રહો થાઓ કરો હવે પ્લીઝ').split(' '));
+  function meansStop(text) {
+    const words = text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || [];
+    return words.some(word => STOP.has(word)) && words.every(word => STOP.has(word) || POLITE.has(word));
+  }
+
+  function show(view) {
+    for (const id of ['home', 'call', 'controls']) $(id).hidden = id !== view;
+    $('stage').dataset.view = view;
+    $('stage').classList.toggle('full', view === 'call' && fullBody);
+  }
+  function note(text) { for (const id of ['note', 'call-note']) $(id).textContent = text || resting; }
+
+  function bubble(who, text) {
+    const p = document.createElement('p');
+    p.className = who; p.textContent = text;
+    $('log').append(p); $('log').scrollTop = $('log').scrollHeight;
+    $(who === 'child' ? 'said' : 'answer').textContent = text;
+    if (who === 'child') $('answer').textContent = '';
+  }
+
+  // Stops thinking, talking and listening.
+  function quiet() {
+    if (turn) { turn.abort(); turn = null; }
+    ear = null; dropCutIn(); stopSpeech(); setMode('idle');
+  }
+
+  async function post(path, type, body, signal) {
+    const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': type }, body, signal })
+      .catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
+    const answer = await reply.json();
+    if (!reply.ok) throw new Error(answer.error);
+    return answer;
+  }
+
+  // Runs one step of the call that Stop can cancel. Gives nothing if it was cancelled or failed.
+  async function step(work) {
+    const mine = turn = new AbortController();
+    note(); setMode('thinking');
+    try {
+      const result = await work(mine.signal);
+      if (turn === mine) { turn = null; return result; }
+    } catch (error) {
+      if (turn !== mine) return; // stopped on purpose
+      turn = null; setMode('idle'); note(error.message); setTimeout(listen, 1500);
+    }
+  }
+
+  async function ask(text) {
+    text = text.trim().slice(0, 300);
+    if (!text) return;
+    quiet(); wakeSound(); bubble('child', text);
+    if (meansStop(text)) return listen();
+    const messages = [...history, { role: 'user', text }].slice(-12);
+    history = messages; // kept even if the child goes on talking before the answer
+    const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages }), signal));
+    if (!reply) return;
+    history = [...messages, { role: 'assistant', text: reply.text }];
+    bubble('friend', reply.text); setMood(reply.mood);
+    await speak(reply.text);
+    listen();
+  }
+
+  // Listens until the child has spoken and then paused.
+  function listen() {
+    if (!call?.connected || !mic || mic.muted || turn || speech || ear) return;
+    ear = cutIn?.sure ? cutIn : begin(); // the child may have begun just before the character finished
+    dropCutIn();
+    if ($('state').textContent !== MODES.listening) setMode('listening');
+  }
+  function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0 }; }
+  function startsNow(talk) { talk.from = Math.max(0, mic.length - BEFORE / 1000 * sound.sampleRate); } // a little earlier, for the first letter
+
+  // The tape from one place until now, as a WAV file. 16,000 samples a second are enough for speech.
+  function wav(from) {
+    const all = new Float32Array(mic.tape.reduce((sum, part) => sum + part.length, 0));
+    let at = 0; for (const part of mic.tape) { all.set(part, at); at += part.length; }
+    const talk = all.subarray(Math.max(0, all.length - (mic.length - from)));
+    const step = Math.max(1, Math.floor(sound.sampleRate / 16000)), rate = Math.round(sound.sampleRate / step), count = Math.floor(talk.length / step);
+    const file = new DataView(new ArrayBuffer(44 + count * 2));
+    const words = (place, text) => [...text].forEach((c, i) => file.setUint8(place + i, c.charCodeAt(0)));
+    words(0, 'RIFF'); file.setUint32(4, 36 + count * 2, true); words(8, 'WAVEfmt '); file.setUint32(16, 16, true);
+    file.setUint16(20, 1, true); file.setUint16(22, 1, true); file.setUint32(24, rate, true); file.setUint32(28, rate * 2, true);
+    file.setUint16(32, 2, true); file.setUint16(34, 16, true); words(36, 'data'); file.setUint32(40, count * 2, true);
+    for (let i = 0; i < count; i++) {
+      let sum = 0; for (let j = 0; j < step; j++) sum += talk[i * step + j];
+      file.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sum / step)) * 32767, true);
+    }
+    return new Blob([file], { type: 'audio/wav' });
+  }
+
+  function dropCutIn() { cutIn = null; volume?.gain.setTargetAtTime(1, sound.currentTime, 0.05); }
+
+  // Lets the child talk over the character, or go on talking while it thinks.
+  function watchCutIn(level) {
+    if (!call?.connected || !mic || mic.muted || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
+    // The microphone may still hear the character. How much differs between computers, so it is measured while it talks.
+    const loud = level > Math.max(0.012, mic.floor * 2.5, echo * mic.leak * 2);
+    if (echo > 0.05 && !loud) mic.leak = Math.max(0.03, level / echo, mic.leak * 0.97);
+    if (loud) {
+      if (!cutIn) {
+        cutIn = begin(); startsNow(cutIn);
+        // Talk softly at once, because the browser mutes the microphone when both are loud.
+        volume.gain.setTargetAtTime(0.15, sound.currentTime, 0.01);
+      }
+      cutIn.spoken += TICK; cutIn.sure += TICK; cutIn.quiet = 0;
+      if (cutIn.sure < INTERRUPT) return;
+      const mine = cutIn;
+      if (hearing) mine.from = hearing.from; // the child only paused, so both parts belong together
+      quiet(); ear = mine; ear.spoken = SPEECH; setMode('listening'); // even one short word counts, such as "stop"
+    } else if (cutIn && (cutIn.quiet += TICK) >= 300) dropCutIn(); // a click or a bump: talk on
+  }
+
+  async function hear(talk) {
+    hearing = talk;
+    const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal));
+    if (hearing === talk) hearing = null;
+    if (!heard) return;
+    if (!heard.text) return listen();
+    $('tongue').textContent = heard.language; $('tongue').hidden = !heard.language;
+    ask(heard.text);
+  }
+
+  // Watches the microphone and moves the sound meters.
+  function tick() {
+    const voice = speech?.sources.length ? loudness(voiceMeter) : 0;
+    echo = Math.max(voice, echo * 0.85);
+    $('stage').style.setProperty('--talking', speech?.sources.length ? Math.min(1, voice * 5).toFixed(2) : 0);
+    const level = mic && !mic.muted ? loudness(mic.meter) : 0;
+    $('you').style.setProperty('--mic', ear ? Math.min(1, level * 7).toFixed(2) : 0);
+    $('you').className = `you ${!mic || mic.muted ? 'off' : ear ? 'on' : ''}`;
+    if (mic) { // the quietest moment of the last 3 seconds is the noise of the room
+      mic.levels = [...mic.levels, level].slice(-60);
+      mic.floor = Math.min(...mic.levels);
+    }
+    if (!ear) return watchCutIn(level);
+    const loud = level > Math.max(0.012, mic.floor * 2.5); // louder than the room
+    ear.age += TICK;
+    if (loud) { if (!ear.spoken) startsNow(ear); ear.spoken += TICK; ear.quiet = 0; } else ear.quiet += TICK;
+    const enough = ear.spoken >= SPEECH;
+    if (enough && (ear.quiet >= PAUSE || ear.age >= LONGEST)) { const mine = ear; ear = null; return hear(mine); }
+    if (!enough && ear.quiet >= PAUSE) ear.spoken = 0; // a click or a bump
+    if (!ear.spoken) ear.age = 0;
+  }
+
+  async function openMic(current) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      await tapeReady;
+      if (call !== current) return stream.getTracks().forEach(track => track.stop());
+      const meter = sound.createAnalyser();
+      const source = sound.createMediaStreamSource(stream), mine = { stream, meter, muted: false, levels: [], floor: 0, leak: 0.12, tape: [], length: 0 };
+      source.connect(meter);
+      const recorder = new AudioWorkletNode(sound, 'tape', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
+      recorder.port.onmessage = ({ data }) => {
+        mine.tape.push(data); mine.length += data.length;
+        while (mine.tape.length * data.length > sound.sampleRate * (LONGEST / 1000 + 5)) mine.tape.shift();
+      };
+      source.connect(recorder);
+      mic = mine;
+    } catch {
+      return 'The microphone is off. Allow it in your browser and call again, or press Type.';
+    }
+  }
+
+  function answerTone() {
+    for (const [at, pitch] of [[0, 523], [0.18, 659], [0.36, 784]]) {
+      const tone = sound.createOscillator(), fade = sound.createGain(), start = sound.currentTime + at;
+      tone.frequency.value = pitch; tone.connect(fade).connect(sound.destination);
+      fade.gain.setValueAtTime(0.08, start); fade.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+      tone.start(start); tone.stop(start + 0.3);
+    }
+  }
+
+  // One "ring-ring", like the sound a caller hears on a phone.
+  function ringOnce(out) {
+    for (const at of [0, 0.6]) for (const pitch of [400, 425]) {
+      const tone = sound.createOscillator(), fade = sound.createGain(), start = sound.currentTime + at;
+      tone.frequency.value = pitch; tone.connect(fade).connect(out);
+      fade.gain.setValueAtTime(0, start); fade.gain.linearRampToValueAtTime(0.06, start + 0.02);
+      fade.gain.setValueAtTime(0.06, start + 0.38); fade.gain.linearRampToValueAtTime(0, start + 0.4);
+      tone.start(start); tone.stop(start + 0.4);
+    }
+  }
+
+  // Puts the round picture around the character's face, wherever the face is on this screen.
+  function placeRing() {
+    const canvas = $('character'), { clientWidth: width, clientHeight: height } = $('stage');
+    const size = Math.min(canvas.offsetWidth / 1536, canvas.offsetHeight / 1618); // screen pixels for one picture pixel
+    const r = Math.min(width * 0.27, height * 0.18);
+    const places = {
+      x: canvas.offsetLeft + canvas.offsetWidth / 2 + FACE.x * size, y: canvas.offsetTop + canvas.offsetHeight / 2 + FACE.y * size,
+      cx: width / 2, cy: height * 0.36, r,
+    };
+    for (const [name, value] of Object.entries(places)) $('stage').style.setProperty(`--${name}`, `${value}px`);
+    $('stage').style.setProperty('--s', r / (FACE.r * size));
+  }
+
+  // Talks to the child on the home page until they call, and again after a call. Browsers block sound until the first click
+  // on a page, so until then Elvo only shows the words in a bubble. A click anywhere lets Elvo say them.
+  let inviting = 0, line = 0, voice = true; // the newest invite(), the next line, false when the voice does not work
+  const said = new Map(); // the sound of each line, only while the page is open
+  let clicked = false, onClick = () => {};
+  function firstClick(event) {
+    if (event.target.closest('button')) return; // a button does its own thing
+    removeEventListener('click', firstClick); wakeSound(); clicked = true; onClick();
+  }
+  async function invite(pause = 0.4) {
+    const mine = ++inviting, home = () => mine === inviting && $('stage').dataset.view === 'home' && !call;
+    const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
+    const canSpeak = () => voice && (clicked || sound.state === 'running');
+    const words = INVITE[navigator.language.slice(0, 2)] || INVITE.en;
+    $('invite').textContent = ''; wakeSound(); await wait(pause);
+    while (home()) {
+      if (document.hidden) { await wait(0.5); continue; }
+      const text = words[line % words.length], round = Math.floor(line / words.length);
+      $('invite').textContent = text;
+      if (line % words.length === 0) character.gesture('wave');
+      else if (!canSpeak()) character.gesture(['open', 'offer', 'lean'][line % 3]);
+      if (!canSpeak()) await Promise.race([wait(8), new Promise(done => { onClick = done; })]);
+      if (!home()) break;
+      if (canSpeak()) {
+        if (!said.has(text)) said.set(text, []);
+        const finished = await speak(text, said.get(text));
+        if (!home()) break;
+        if (!finished) voice = false; // no credits or no internet: only the bubble from now on
+      }
+      line++;
+      await wait(RESTS[Math.min(round, RESTS.length - 1)]);
+    }
+    if (mine === inviting) $('invite').textContent = '';
+  }
+
+  let ringing = null;
+  function startRinging() {
+    const out = sound.createGain(); out.connect(sound.destination);
+    $('ring-state').innerHTML = 'Calling<span>.</span><span>.</span><span>.</span>';
+    $('stage').classList.remove('answered'); $('stage').classList.add('ringing');
+    placeRing(); addEventListener('resize', placeRing); ringOnce(out);
+    ringing = { out, timer: setInterval(ringOnce, RING, out), hint: setTimeout(() => { $('ring-state').textContent = 'Allow the microphone to start'; }, RING * 2 + 600) };
+  }
+  function stopRinging() {
+    if (!ringing) return;
+    clearInterval(ringing.timer); clearTimeout(ringing.hint); ringing.out.disconnect(); ringing = null;
+    removeEventListener('resize', placeRing); $('stage').classList.remove('ringing');
+  }
+
+  async function startCall() {
+    stopTour(); quiet(); wakeSound(); show('call'); note();
+    const mine = call = { connected: false, seconds: 0 };
+    for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
+    $('clock').textContent = 'Calling'; $('tongue').hidden = true;
+    setMode('idle'); setMood('happy'); startRinging();
+    const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
+    if (call !== mine) return;
+    mine.connected = true; stopRinging(); $('stage').classList.add('answered'); answerTone();
+    const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
+    clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK)];
+    const hello = HELLO[navigator.language.slice(0, 2)] || HELLO.en;
+    history = [{ role: 'assistant', text: hello }];
+    bubble('friend', hello); character.gesture('wave');
+    if (problem) typing(true);
+    const greeting = speak(hello);
+    if (problem) note(problem);
+    await greeting;
+    if (call === mine) listen();
+  }
+
+  function endCall() {
+    const old = call; call = null;
+    quiet(); setMood('happy'); note();
+    old?.timers?.forEach(clearInterval);
+    mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
+    $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
+    typing(false); history = []; show('home'); invite(8);
+  }
+
+  function zoom() {
+    fullBody = !fullBody;
+    $('stage').classList.toggle('full', fullBody);
+    $('zoom').textContent = fullBody ? 'Close up' : 'Full body';
+  }
+
+  function typing(open) { $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); if (open) $('question').focus(); }
+  function mute() {
+    if (!mic) return note('The microphone is off. Allow it in your browser and call again.');
+    mic.muted = !mic.muted; mic.stream.getTracks().forEach(track => { track.enabled = !mic.muted; });
+    $('mute').setAttribute('aria-pressed', String(mic.muted));
+    if (mic.muted && ear) { ear = null; setMode('idle'); } else listen();
+  }
+  function interrupt() { if (call && (speech || turn)) { quiet(); listen(); } }
+
+  function addButtons(group, names, choose) {
+    for (const [name, label] of Object.entries(names)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.name = name; b.textContent = label; b.onclick = () => { stopTour(); choose(name); };
+      $(group).append(b);
+    }
+  }
+
+  try { character = await createCharacter($('character')); }
+  catch { $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
+
+  $('start').onclick = startCall; $('start').disabled = false;
+  $('end').onclick = endCall; $('mute').onclick = mute;
+  $('type').onclick = () => typing($('typing').hidden);
+  $('zoom').onclick = zoom;
+  $('hush').onclick = $('character').onclick = interrupt;
+  $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
+  $('open-controls').onclick = () => { stopSpeech(); show('controls'); };
+  $('close-controls').onclick = () => { stopTour(); quiet(); note(); show('home'); invite(8); };
+
+  const quietly = choose => name => { stopSpeech(); choose(name); };
+  addButtons('mode', MODES, quietly(setMode)); addButtons('mood', MOODS, setMood); addButtons('mouth', MOUTHS, quietly(setMouth));
+  addButtons('gesture', Object.fromEntries(character.gestures.map(name => [name, name[0].toUpperCase() + name.slice(1)])), character.gesture);
+  $('show').onclick = () => { if (tourTimer) { stopTour(); setMode('idle'); setMood('happy'); } else { stopSpeech(); tour(); } };
+  $('say').onsubmit = event => { event.preventDefault(); speak($('text').value); };
+  $('stop').onclick = () => stopSpeech();
+  $('text').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!speech) $('say').requestSubmit(); } };
+  setMode('idle'); setMood('happy');
+  const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
+  const missing = [status.demo && 'ElevenLabs', status.chat_demo && 'Groq'].filter(Boolean);
+  if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
+  if (!speech && !$('note').textContent) note();
+  addEventListener('click', firstClick);
+  if (!inviting && !call) invite();
+})();
