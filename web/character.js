@@ -21,7 +21,7 @@
     [/\b(tap|button)\b|बटन|બટન/iu, ['offer']], // the call button is on that side
     [/not sure|don.t know|do not know|maybe|पता नहीं|शायद|ખબર નથી|કદાચ|no sé|quizás/iu, ['shrug']],
     [/\b(sorry|sad|hurt|lost|scared)\b|दुख|माफ़|डर|દુઃખ|માફ|ડર|lo siento|triste/iu, ['lean']],
-    [/\b(funny|joke|haha|silly|giggle|laugh)\b|हँस|मज़ेदार|મજા|હસ|chiste/iu, ['giggle', 'wink']],
+    [/\b(funny|joke|haha|silly|giggle|laugh)\b|हाहा|हँस|मज़ेदार|હાહા|મજા|હસ|chiste/iu, ['giggle', 'wink']],
     [/\b(no|never|don.t|not)\b|नहीं|મત|નહીં|નથી/iu, ['shake']],
     [/\b(wow|big|huge|bigger|many|all|world|sky)\b|बहुत बड़|अरे वाह|વાહ|મોટ|grande/iu, ['open', 'cheer']],
     [/\b(because|did you know|think|idea|learn|count)\b|क्योंकि|सोच|सीख|કારણ|શીખ|porque/iu, ['idea', 'beat left']],

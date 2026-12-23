@@ -20,17 +20,17 @@
   // Said on the home page, one after another, until the child calls. The first is the hello. Elvo cannot hear yet, so these are
   // things to play along with, not questions that need an answer. Each is bought from ElevenLabs once for each time the page is opened.
   const INVITE = {
-    en: ["Hi there! I'm Elvo. I'm so happy to see you!", "Let's talk together! Tap the big purple button to call me!",
-      "Let's play! Can you roar like a lion? One, two, three, roar!", 'Guess what! An octopus has three hearts. Wow!',
-      'I love animals, stories and funny jokes! Tap the purple button and pick one!', 'Can you jump like a frog? Hop, hop, hop!',
+    en: ["Hi there! I'm Elvo. I'm so happy to see you!", 'Joke time! What do you call a sleeping dinosaur? A dino-snore! Haha!', "Let's talk together! Tap the big purple button to call me!",
+      "Let's play! Can you roar like a lion? One, two, three, roar!", "What is a cat's favourite colour? Purr-ple, just like me! Haha!", 'Guess what! An octopus has three hearts. Wow!',
+      'I love animals, stories and funny jokes! Tap the purple button and pick one!', 'Can you jump like a frog? Hop, hop, hop!', "Let's count together! One, two, three, four, five! Hooray!",
       "Did you know? A giraffe's tongue is purple, almost like me!", "I'm here when you want to talk. Just tap the big purple button!"],
-    hi: ['नमस्ते! मैं एल्वो हूँ। तुम्हें देखकर बहुत खुशी हुई!', 'चलो बातें करते हैं! मुझे कॉल करने के लिए बड़ा बैंगनी बटन दबाओ!',
-      'चलो खेलते हैं! शेर की तरह दहाड़ो! एक, दो, तीन, दहाड़!', 'पता है? ऑक्टोपस के तीन दिल होते हैं। अरे वाह!',
-      'मुझे जानवर, कहानियाँ और चुटकुले पसंद हैं! बैंगनी बटन दबाओ और एक चुनो!', 'मेंढक की तरह कूदो! टर्र, टर्र, टर्र!',
+    hi: ['नमस्ते! मैं एल्वो हूँ। तुम्हें देखकर बहुत खुशी हुई!', 'चुटकुला सुनो! हाथी ने लाल मोज़े क्यों पहने? क्योंकि नीले मोज़े धुलने गए थे! हाहा!', 'चलो बातें करते हैं! मुझे कॉल करने के लिए बड़ा बैंगनी बटन दबाओ!',
+      'चलो खेलते हैं! शेर की तरह दहाड़ो! एक, दो, तीन, दहाड़!', 'बिल्ली का सबसे पसंदीदा दिन कौन सा है? म्याऊँ-वार! हाहा!', 'पता है? ऑक्टोपस के तीन दिल होते हैं। अरे वाह!',
+      'मुझे जानवर, कहानियाँ और चुटकुले पसंद हैं! बैंगनी बटन दबाओ और एक चुनो!', 'मेंढक की तरह कूदो! टर्र, टर्र, टर्र!', 'चलो साथ में गिनते हैं! एक, दो, तीन, चार, पाँच! शाबाश!',
       'पता है? जिराफ़ की जीभ बैंगनी होती है, लगभग मेरे जैसी!', 'जब बात करने का मन हो, मैं यहीं हूँ। बस बड़ा बैंगनी बटन दबाओ!'],
-    gu: ['કેમ છો! હું એલ્વો છું. તમને જોઈને બહુ ખુશી થઈ!', 'ચાલો વાતો કરીએ! મને કૉલ કરવા મોટું જાંબલી બટન દબાવો!',
-      'ચાલો રમીએ! સિંહની જેમ ગર્જના કરો! એક, બે, ત્રણ, ગર્જના!', 'ખબર છે? ઑક્ટોપસને ત્રણ હૃદય હોય છે. અરે વાહ!',
-      'મને પ્રાણીઓ, વાર્તાઓ અને જોક્સ ગમે છે! જાંબલી બટન દબાવો અને એક પસંદ કરો!', 'દેડકાની જેમ કૂદો! ડ્રાઉં, ડ્રાઉં, ડ્રાઉં!',
+    gu: ['કેમ છો! હું એલ્વો છું. તમને જોઈને બહુ ખુશી થઈ!', 'જોક સાંભળો! હાથીએ લાલ મોજાં કેમ પહેર્યાં? કારણ કે વાદળી મોજાં ધોવા ગયાં હતાં! હાહા!', 'ચાલો વાતો કરીએ! મને કૉલ કરવા મોટું જાંબલી બટન દબાવો!',
+      'ચાલો રમીએ! સિંહની જેમ ગર્જના કરો! એક, બે, ત્રણ, ગર્જના!', 'બિલાડીનો સૌથી પ્રિય વાર કયો? મ્યાઉં-વાર! હાહા!', 'ખબર છે? ઑક્ટોપસને ત્રણ હૃદય હોય છે. અરે વાહ!',
+      'મને પ્રાણીઓ, વાર્તાઓ અને જોક્સ ગમે છે! જાંબલી બટન દબાવો અને એક પસંદ કરો!', 'દેડકાની જેમ કૂદો! ડ્રાઉં, ડ્રાઉં, ડ્રાઉં!', 'ચાલો સાથે ગણીએ! એક, બે, ત્રણ, ચાર, પાંચ! શાબાશ!',
       'ખબર છે? જિરાફની જીભ જાંબલી હોય છે, લગભગ મારા જેવી!', 'વાત કરવાનું મન થાય ત્યારે હું અહીં જ છું. બસ મોટું જાંબલી બટન દબાવો!'],
   };
   const RESTS = [5, 12, 25]; // seconds of quiet after a line: the first time through the list, the second, and later
@@ -42,10 +42,31 @@
   let fullBody = true;
   const press = (group, name) => { for (const b of $(group).children) b.setAttribute('aria-pressed', String(b.dataset.name === name)); };
   function setMode(name, talk = pretendTalk) {
+    stopSmile();
     character.setMode(name); character.followMouth(name === 'talking' ? talk : null);
     $('state').textContent = MODES[name]; press('mode', name); press('mouth', name === 'talking' ? null : 'closed');
+    if (name === 'idle' || name === 'listening') smileLater();
   }
-  function setMood(name) { character.setMood(name); press('mood', name); }
+  let mood = 'happy';
+  function setMood(name) { mood = name; character.setMood(name); press('mood', name); }
+
+  // A big smile now and then while Elvo rests or listens, and after talking. After a joke it is a laugh.
+  // Never when the talk is about something sad, and not among the test buttons.
+  const FUNNY = /haha|हाहा|હાહા/iu;
+  let smiling = false, smileTimer = null;
+  function smileLater() { smileTimer = setTimeout(smile, 4000 + Math.random() * 4000); }
+  function smile(laugh = false) {
+    if (speech || tourTimer || mood === 'caring' || $('stage').dataset.view === 'controls') return;
+    stopSmile(); smiling = true;
+    const start = performance.now();
+    character.setMood('excited'); if (laugh) character.gesture('giggle');
+    character.followMouth(() => laugh && performance.now() - start < 1400 && Math.floor((performance.now() - start) / 140) % 2 === 0 ? 'ah' : 'ee');
+    smileTimer = setTimeout(() => { stopSmile(); smileLater(); }, laugh ? 3200 : 2200);
+  }
+  function stopSmile() {
+    clearTimeout(smileTimer);
+    if (smiling) { smiling = false; character.followMouth(null); character.setMood(mood); }
+  }
   function setMouth(name) { setMode('idle'); character.setMouth(name); press('mouth', name); }
 
   function stopTour() { clearTimeout(tourTimer); tourTimer = null; $('show').textContent = 'Play all moves'; $('show').setAttribute('aria-pressed', 'false'); }
@@ -237,8 +258,9 @@
     if (!reply) return;
     history = [...messages, { role: 'assistant', text: reply.text }];
     bubble('friend', reply.text); setMood(reply.mood);
-    await speak(reply.text);
+    const finished = await speak(reply.text);
     listen();
+    if (finished) smile(FUNNY.test(reply.text));
   }
 
   // Listens until the child has spoken and then paused.
@@ -396,6 +418,7 @@
       const text = words[line % words.length], round = Math.floor(line / words.length);
       $('invite').textContent = text;
       if (line % words.length === 0) character.gesture('wave');
+      else if (!canSpeak() && FUNNY.test(text)) smile(true);
       else if (!canSpeak()) character.gesture(['open', 'offer', 'lean'][line % 3]);
       if (!canSpeak()) await Promise.race([wait(8), new Promise(done => { onClick = done; })]);
       if (!home()) break;
@@ -404,6 +427,7 @@
         const finished = await speak(text, said.get(text));
         if (!home()) break;
         if (!finished) voice = false; // no credits or no internet: only the bubble from now on
+        else smile(FUNNY.test(text));
       }
       line++;
       await wait(RESTS[Math.min(round, RESTS.length - 1)]);
@@ -442,8 +466,8 @@
     if (problem) typing(true);
     const greeting = speak(hello);
     if (problem) note(problem);
-    await greeting;
-    if (call === mine) listen();
+    const finished = await greeting;
+    if (call === mine) { listen(); if (finished) smile(); }
   }
 
   function endCall() {

@@ -89,13 +89,13 @@ Keep `.env` private. Only the Python server reads it, and the keys are never sen
 
 ## When the page opens
 
-Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
+Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, jokes, counting, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
 
-The eight lines are in `INVITE` in `web/app.js`, in English, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
+The eleven lines are in `INVITE` in `web/app.js`, in English, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
 
 Browsers block sound until the first click on a page, so until then the words are shown in a bubble. A click anywhere lets Elvo speak.
 
-Each line is sent to ElevenLabs once for each time the page is opened, about 470 characters for the whole list. Repeats are played from the page's memory and cost nothing. Nothing is saved on disk.
+Each line is sent to ElevenLabs once for each time the page is opened, about 650 characters for the whole list. Repeats are played from the page's memory and cost nothing. Nothing is saved on disk.
 
 ## Put it online with Render
 
@@ -121,7 +121,7 @@ The app needs a server that is always running, so it fits Railway as it is. It d
 - **Typing:** press **Type**. This also works without a microphone.
 - **Language:** detected from your voice by `whisper-large-v3-turbo` on Groq, for each thing you say. The page shows which one it heard. Short words can be mistaken for a similar language. The greeting uses the browser's language if it is Hindi or Gujarati, otherwise English.
 - **View:** the call shows the full body. Press **Close up** for a nearer view, and **Full body** to go back.
-- **Face:** the reply also chooses the mood: happy, excited, caring or surprised.
+- **Face:** the reply also chooses the mood: happy, excited, caring or surprised. Elvo smiles after talking and now and then while listening, and laughs after a joke, but not when the talk is about something sad.
 - **Browser:** any current browser with a microphone. A phone needs an `https` address for the microphone, so for now use it on the computer that runs the server.
 - **Replies:** one model writes them and a second request checks them. If the check says no, the character says a fixed, safe line. If the check fails, nothing is shown. The rules are at the top of `brain.py`.
 - **Quality:** English and Hindi are the strongest. Gujarati and smaller languages are weaker, so have a speaker review them.
