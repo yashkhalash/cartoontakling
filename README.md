@@ -89,7 +89,7 @@ Keep `.env` private. Only the Python server reads it, and the keys are never sen
 
 ## When the page opens
 
-First comes a 9-second story without sound: a child is bored with homework, a parent says "Study!", then the child opens the app and Elvo jumps out of the tablet. **Skip** or the Esc key ends it. It is left out when the device is set to reduce motion. The words and the seconds are at the top of `web/intro.js`.
+First comes a blurred screen with only a big, bouncing **Tap to start** button, because browsers block sound until a tap. Then a story of about 10 seconds plays with music, sound effects and Elvo's voice: a child is bored with homework, a parent says "Study!", then the child opens the app and Elvo jumps out of the tablet. **Skip** or the Esc key ends it. It is left out when the device is set to reduce motion. Without a tap it starts by itself after 10 seconds, silent until a tap. The voice uses about 85 ElevenLabs characters each time and nothing is saved. The words and the seconds are at the top of `web/intro.js`.
 
 Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, jokes, counting, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
 

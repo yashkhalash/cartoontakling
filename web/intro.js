@@ -2,11 +2,12 @@
 // app.js calls intro.ready() when the character is loaded, and waits for intro.done before Elvo says hello.
 (() => {
   const WORDS = {
-    en: ['Homework again… so boring!', 'Study! Study! Study!', 'What if learning was fun?', 'Elvo is here!', 'Study!', 'Skip'],
-    hi: ['फिर से होमवर्क… कितना बोरिंग!', 'पढ़ो! पढ़ो! पढ़ो!', 'अगर सीखना मज़ेदार हो तो?', 'एल्वो आ गई!', 'पढ़ो!', 'आगे बढ़ो'],
-    gu: ['ફરીથી હોમવર્ક… કેટલું બોરિંગ!', 'ભણો! ભણો! ભણો!', 'જો શીખવાની મજા આવે તો?', 'એલ્વો આવી ગઈ!', 'ભણો!', 'આગળ વધો'],
+    en: ['Homework again… so boring!', 'Study! Study! Study!', 'What if learning was fun?', 'Elvo is here!', 'Study!', 'Skip', 'Tap to start'],
+    hi: ['फिर से होमवर्क… कितना बोरिंग!', 'पढ़ो! पढ़ो! पढ़ो!', 'अगर सीखना मज़ेदार हो तो?', 'एल्वो आ गई!', 'पढ़ो!', 'आगे बढ़ो', 'शुरू करो'],
+    gu: ['ફરીથી હોમવર્ક… કેટલું બોરિંગ!', 'ભણો! ભણો! ભણો!', 'જો શીખવાની મજા આવે તો?', 'એલ્વો આવી ગઈ!', 'ભણો!', 'આગળ વધો', 'શરૂ કરો'],
   };
-  const STEPS = [2700, 2700, 2500, 1100]; // milliseconds for each part of the story
+  const STEPS = [2700, 2700, 2500, 1100]; // milliseconds for each part of the story, or longer until its words are said
+  const ALONE = 10000; // without a tap, the story starts by itself after this time, and is silent until one comes
   const words = WORDS[navigator.language.slice(0, 2)] || WORDS.en;
   const stage = document.getElementById('stage');
   let finish, timer, loaded = false, over = false;
@@ -51,20 +52,95 @@
     <circle cx="211" cy="360" r="13" fill="#dba071"/><circle cx="349" cy="360" r="13" fill="#dba071"/></g>
   <g class="i-stars">${star(196, 282, 17, '#ffd75e')}${star(372, 268, 20, '#ffd75e')}${star(180, 330, 11, '#e58ac0')}${star(392, 322, 13, '#e58ac0')}${star(362, 220, 11, '#8b6fb8')}${star(204, 208, 12, '#8b6fb8')}</g>
 </svg>
-<p role="status"></p><button type="button"></button>`.replaceAll('3.500', '3.5');
+<p role="status"></p><button type="button" class="skip"></button><div class="veil" aria-hidden="true"><b></b><b></b><b></b>${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 6) % 97}%;--size:${14 + i * 7 % 26}px;--long:${7 + i * 3 % 6}s;--late:${-(i * 1.7 % 11).toFixed(1)}s"></i>`).join('')}</div>
+<button type="button" class="play"><u></u><u></u><u></u><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor"/></svg><span></span></button>`.replaceAll('.500', '.5').replaceAll('3.500', '3.5');
   const title = box.querySelector('p');
   box.querySelector('text[text-anchor]').textContent = words[4];
-  box.querySelector('button').textContent = words[5];
+  box.querySelector('.skip').textContent = words[5]; box.querySelector('.play span').textContent = words[6];
+
+  // ---- sound: music and effects are made here, and Elvo's voice reads the words. Nothing is saved.
+
+  let audio = null, out = null, scene = null, talking = null; // scene holds the effects of one step, so they end with it
+  const stopped = new AbortController(), voices = [];
+  function wake() {
+    if (audio?.state === 'running' || over) return;
+    if (!audio) { audio = new AudioContext(); out = audio.createGain(); out.connect(audio.destination); }
+    audio.resume();
+  }
+  // One note. It can slide to another pitch.
+  function note(at, pitch, length, loud = 0.05, type = 'triangle', to = pitch) {
+    const tone = audio.createOscillator(), fade = audio.createGain(), start = audio.currentTime + at;
+    tone.type = type; tone.frequency.setValueAtTime(pitch, start); tone.frequency.exponentialRampToValueAtTime(to, start + length);
+    fade.gain.setValueAtTime(0, start); fade.gain.linearRampToValueAtTime(loud, start + 0.015); fade.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    tone.connect(fade).connect(scene); tone.start(start); tone.stop(start + length);
+  }
+  const EFFECTS = {
+    1() { // a slow clock, a sleepy tune and a sigh
+      for (let i = 0; i < 10; i++) note(i * 0.5, i % 2 ? 1500 : 1900, 0.04, 0.035, 'square');
+      [220, 208, 196, 175].forEach((pitch, i) => note(0.1 + i * 0.65, pitch, 0.75, 0.07)); note(2, 420, 0.7, 0.04, 'sine', 190);
+    },
+    2() { // steps, two books falling, and a tune that does not stop
+      for (const at of [0, 0.2, 0.4]) note(at, 130, 0.12, 0.14, 'sine', 70);
+      for (const at of [1.3, 1.5]) note(at, 170, 0.22, 0.28, 'sine', 45);
+      for (let i = 0; i < 9; i++) note(0.6 + i * 0.25, i % 2 ? 165 : 156, 0.16, 0.045);
+    },
+    3() { // sparkles, then a happy tune
+      [523, 659, 784, 1047, 1319, 1568].forEach((pitch, i) => note(i * 0.07, pitch, 0.5, 0.05, 'sine'));
+      [523, 659, 784, 659, 698, 880, 784, 1047].forEach((pitch, i) => note(0.6 + i * 0.22, pitch, 0.24, 0.05));
+      [262, 392, 349, 392].forEach((pitch, i) => note(0.6 + i * 0.44, pitch, 0.4, 0.05));
+    },
+    4() { // hooray
+      note(0, 200, 0.4, 0.09, 'sine', 900); [523, 659, 784, 1047].forEach(pitch => note(0.4, pitch, 0.9, 0.045));
+    },
+  };
+
+  // Elvo's voice for one line, or null when there is none: then the story goes on with the effects.
+  async function fetchVoice(text) {
+    try {
+      const reply = await fetch('api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: stopped.signal });
+      if (!reply.ok) return null;
+      const parts = (await reply.text()).trim().split('\n').map(line => JSON.parse(line));
+      if (parts.some(part => part.error)) return null;
+      const bytes = parts.map(part => Uint8Array.from(atob(part.audio), c => c.charCodeAt(0)));
+      if (parts[0].format === 'file') return await audio.decodeAudioData(bytes[0].buffer);
+      const samples = bytes.flatMap(part => [...new Int16Array(part.buffer)]), sound = audio.createBuffer(1, samples.length, 24000);
+      sound.copyToChannel(Float32Array.from(samples, x => x / 32768), 0);
+      return sound;
+    } catch { return null; }
+  }
+  const voice = number => voices[number] ??= fetchVoice(words[number - 1]);
+
+  // Plays the sound of this step. Ends when the words are said, or after 4 seconds without an answer.
+  async function sing(number) {
+    scene?.disconnect(); scene = null;
+    if (audio?.state !== 'running') return;
+    scene = audio.createGain(); scene.gain.value = 1.8; scene.connect(out); EFFECTS[number]();
+    const sound = await Promise.race([voice(number), new Promise(wait => setTimeout(wait, 4000))]);
+    if (number < 4) voice(number + 1); // the next line is ready in time
+    if (!sound || over || box.dataset.step !== String(number)) return;
+    scene.gain.setTargetAtTime(0.7, audio.currentTime, 0.05); // the music is softer under the voice
+    talking = audio.createBufferSource(); talking.buffer = sound; talking.connect(out); talking.start();
+    await new Promise(end => { talking.onended = end; });
+  }
 
   function step(number) {
     box.dataset.step = number;
     title.textContent = words[number - 1]; title.classList.remove('new'); void title.offsetWidth; title.classList.add('new');
-    timer = setTimeout(() => { if (number < 4) step(number + 1); else if (loaded) leave(); else timer = null; }, STEPS[number - 1]);
+    timer = true;
+    Promise.all([sing(number), new Promise(wait => setTimeout(wait, STEPS[number - 1]))]).then(() => {
+      if (over) return;
+      if (number < 4) step(number + 1); else if (loaded) leave(); else timer = null;
+    });
+  }
+  async function start() {
+    if (!box.classList.contains('wait')) return;
+    clearTimeout(alone); box.classList.remove('wait'); step(1);
   }
   // Opens a round hole from the tablet until the whole page is seen.
   function leave() {
     if (over) return;
-    over = true; clearTimeout(timer); removeEventListener('keydown', escape);
+    over = true; clearTimeout(alone); removeEventListener('keydown', escape);
+    stopped.abort(); out?.gain.setTargetAtTime(0, audio.currentTime + 0.3, 0.15); setTimeout(() => audio?.close(), 1200); // the last notes fade
     const at = box.querySelector('#intro-tablet').getBoundingClientRect();
     box.style.setProperty('--tx', `${at.x + at.width / 2}px`); box.style.setProperty('--ty', `${at.y + at.height / 2}px`);
     box.classList.add('leave'); stage.classList.add('entering'); stage.inert = false;
@@ -73,7 +149,11 @@
   }
   function escape(event) { if (event.key === 'Escape') leave(); }
 
-  box.querySelector('button').onclick = leave; addEventListener('keydown', escape);
-  stage.inert = true; document.body.append(box); step(1);
-  window.intro = { done, skip: leave, ready() { loaded = true; if (!timer) leave(); } };
+  box.querySelector('.skip').onclick = event => { event.stopPropagation(); leave(); }; addEventListener('keydown', escape);
+  // A tap anywhere starts the story with sound, or turns the sound on if it has already started.
+  box.onclick = async () => { wake(); await Promise.race([audio.resume(), new Promise(wait => setTimeout(wait, 500))]); start(); };
+  const alone = setTimeout(start, ALONE);
+  box.classList.add('wait'); title.textContent = '';
+  stage.inert = true; document.body.append(box); box.querySelector('.play').focus({ preventScroll: true });
+  window.intro = { done, skip: leave, ready() { loaded = true; if (timer === null) leave(); } };
 })();

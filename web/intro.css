@@ -7,8 +7,28 @@
 #intro p{position:absolute;left:50%;top:5vh;width:max-content;max-width:88vw;margin:0;padding:10px 26px;border-radius:99px;transform:translateX(-50%);background:#fffaf7;color:#2e2150;font-size:clamp(20px,3vw,32px);font-weight:600;line-height:1.3;text-align:center;box-shadow:0 8px 24px #2e215022}
 #intro p.new{animation:say .45s cubic-bezier(.3,1.5,.5,1)}
 @keyframes say{from{opacity:0;transform:translateX(-50%) scale(.8)}}
-#intro button{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));padding:0 24px;border-radius:99px;background:#2e2150;color:#fff;font-size:17px}
+#intro .skip{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));padding:0 24px;border-radius:99px;background:#2e2150;color:#fff;font-size:17px}
 #intro.leave{--hole:150vmax;pointer-events:none;-webkit-mask:radial-gradient(circle at var(--tx) var(--ty),#0000 var(--hole),#000 calc(var(--hole) + 2px));mask:radial-gradient(circle at var(--tx) var(--ty),#0000 var(--hole),#000 calc(var(--hole) + 2px));transition:--hole 1s cubic-bezier(.6,0,.3,1)}
+/* The first screen: everything is blurred, with bubbles and one big button. A tap clears it. */
+.veil{position:absolute;inset:0;overflow:hidden;background:#e4d5fa80;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);transition:opacity .7s,visibility .7s}
+.veil b{position:absolute;width:62vmax;height:62vmax;border-radius:50%;background:radial-gradient(closest-side,#c9a8ffcc,#c9a8ff00);left:-18vmax;top:-20vmax;animation:i-drift 9s ease-in-out infinite alternate}
+.veil b:nth-child(2){background:radial-gradient(closest-side,#ffc9b0dd,#ffc9b000);left:auto;right:-16vmax;top:-6vmax;animation-duration:11s;animation-direction:alternate-reverse}
+.veil b:nth-child(3){background:radial-gradient(closest-side,#ffe48fcc,#ffe48f00);left:22%;top:auto;bottom:-30vmax;animation-duration:13s}
+@keyframes i-drift{from{transform:translate(-5vmax,-3vmax) scale(.92)}to{transform:translate(8vmax,6vmax) scale(1.12)}}
+.veil i{position:absolute;bottom:-60px;width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff,#ffffff66 45%,#ffffff26);animation:i-rise var(--long) linear var(--late) infinite}
+@keyframes i-rise{0%{transform:translate(0,0);opacity:0}12%{opacity:.9}50%{transform:translate(26px,-55vh)}88%{opacity:.8}100%{transform:translate(-12px,-112vh);opacity:0}}
+#intro .play{position:absolute;left:50%;top:50%;display:flex;align-items:center;gap:14px;min-height:96px;padding:0 48px 0 36px;border-radius:99px;translate:-50% -50%;background:linear-gradient(100deg,#6a4bc4 40%,#a98af0 50%,#6a4bc4 60%) 100% 0/260% 100%;color:#fff;font-size:clamp(28px,4vw,40px);white-space:nowrap;box-shadow:0 14px 40px #4a339180;transition:opacity .35s,scale .35s,visibility .35s;animation:i-in .7s cubic-bezier(.3,1.6,.5,1) backwards,i-bounce 1.6s ease-in-out .7s infinite,i-shine 3.2s linear .7s infinite}
+#intro .play svg{position:static;width:48px;height:48px;filter:none;animation:i-play 1.6s ease-in-out .7s infinite}
+#intro .play u{position:absolute;inset:0;border-radius:99px;border:4px solid #8b6be0;opacity:0;pointer-events:none;animation:i-ring 2.7s ease-out infinite}
+#intro .play u:nth-child(2){animation-delay:.9s}#intro .play u:nth-child(3){animation-delay:1.8s}
+@keyframes i-in{from{opacity:0;transform:scale(.2)}}
+@keyframes i-bounce{0%,100%{transform:none}30%{transform:translateY(-14px) scale(1.04,1.02)}55%{transform:translateY(0) scale(1.06,.94)}70%{transform:translateY(-4px)}}
+@keyframes i-shine{0%{background-position:100% 0}55%,100%{background-position:0 0}}
+@keyframes i-play{30%{transform:rotate(-10deg) scale(1.12)}60%{transform:rotate(6deg)}}
+@keyframes i-ring{from{opacity:.8;transform:none}to{opacity:0;transform:scale(1.35,1.9)}}
+#intro:not(.wait) .veil{opacity:0;visibility:hidden}
+#intro:not(.wait) .play{opacity:0;visibility:hidden;scale:1.7}
+#intro.wait :is(p,.skip){display:none}
 #intro.leave :is(p,button){opacity:0;transition:opacity .2s}
 
 #intro g,#intro .part{transform-box:fill-box;transform-origin:50% 100%}
