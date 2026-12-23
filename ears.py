@@ -1,6 +1,7 @@
 """Turns the child's recorded speech into text with Groq. The language is detected from the sound."""
 
 import json
+import re
 import uuid
 from urllib.error import HTTPError
 from urllib.request import Request
@@ -22,6 +23,19 @@ def form(fields, name, data, kind):
     return b"".join([*parts, head.encode(), data, f"\r\n--{edge}--\r\n".encode()]), f"multipart/form-data; boundary={edge}"
 
 
+# Words Whisper invents for noise and music, learned from video subtitles. Nobody says them to a cartoon.
+INVENTED = re.compile(r"thank(s| you)( so much)? for watching|subtitles? (by|made)|amara\.org|(like and|please|don't forget to) subscribe", re.I)
+POLITE = re.compile(r"\W*(thank you( very much)?|thanks|you|bye([\s-]bye)?|धन्यवाद|આભાર)\W*", re.I)  # may be real or invented
+
+
+def is_speech(part):
+    """False if Whisper doubts that this part is speech, so it is probably noise."""
+    noise, sure, text = part.get("no_speech_prob", 0), part.get("avg_logprob", 0), part["text"]
+    if noise >= 0.6 or sure < -1.5 or (noise > 0.3 and sure < -1) or part.get("compression_ratio", 1) > 2.8:
+        return False
+    return not INVENTED.search(text) and not (POLITE.fullmatch(text) and (noise > 0.25 or sure < -0.7))
+
+
 class Ears:
     def __init__(self, key="", send=open_url):
         self.key, self.send = key, send
@@ -41,7 +55,7 @@ class Ears:
                 heard = json.load(reply)
             # Whisper invents words such as "Thank you" for noise, so drop the parts it doubts are speech.
             parts = heard.get("segments") or []
-            spoken = [p["text"] for p in parts if p.get("no_speech_prob", 0) < 0.6] if parts else [heard["text"]]
+            spoken = [p["text"] for p in parts if is_speech(p)] if parts else [heard["text"]]
             text = " ".join("".join(spoken).split())[:MAX_LETTERS]
             return {"text": text, "language": str(heard.get("language") or "").title()}
         except HTTPError as error:

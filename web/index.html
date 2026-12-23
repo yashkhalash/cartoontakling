@@ -91,6 +91,21 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 .bar button:hover svg{background:#fff}
 .bar [aria-pressed=true] svg{background:var(--violet);color:#fff}
 .slash{display:none}[aria-pressed=true] .slash{display:block}
+/* Hold to talk, and the raised hand. */
+.bar{align-items:start}
+.bar #hold{display:flex;align-items:center;justify-content:center;gap:10px;width:220px;height:60px;border-radius:99px;background:var(--violet);font-size:19px;text-shadow:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .12s,background .12s}
+.bar #hold svg,.bar #hold:hover svg{width:28px;height:28px;padding:0;border-radius:0;background:none;color:inherit}
+.bar #hold[aria-pressed=true]{background:#1f8a5b;transform:scale(1.06);box-shadow:0 0 0 calc(4px + var(--mic,0)*14px) #7ee0a880}
+.bar #raise[aria-pressed=true] svg{background:#ffd75e;color:var(--ink);animation:wag .5s ease-in-out 3}
+@keyframes wag{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.zoom#free{top:164px;background:var(--violet);color:#fff}
+@media(max-width:700px){
+ .bar{flex-wrap:wrap;justify-content:center;gap:10px 6px}
+ .bar #hold{order:-1;width:min(340px,100%);margin:0 20px}
+ .bar button{width:64px;font-size:12.5px}
+ .bar button:not(#hold) svg{width:52px;height:52px;padding:14px}
+ .bar #end svg{padding:11px}
+}
 #end svg,#end:hover svg{background:#d6325c;color:#fff;padding:14px}
 /* Calling: Elvo's face in a round picture with rings around it. Answering opens the picture into the full view.
    app.js measures the face and sets --x, --y (face), --cx, --cy, --r (picture, on the screen) and --s (size). */
@@ -102,7 +117,7 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
  from{background:#e4d5fa;box-shadow:0 0 0 100vmax #e4d5fa;transform:translate(calc(var(--cx) - var(--x)),calc(var(--cy) - var(--y))) scale(var(--s));clip-path:circle(calc(var(--r)/var(--s)) at var(--x) var(--y))}
  to{background:#e4d5fa00;box-shadow:0 0 0 100vmax #e4d5fa00;transform:none;clip-path:circle(150vmax at var(--x) var(--y))}
 }
-.ringing :is(header,.you,.zoom,.words,.state,#mute,#type,#hush){display:none}
+.ringing :is(header,.you,.zoom,.words,.state,#mute,#type,#hush,#hold,#raise,#free){display:none}
 .ringing .call{background:none}
 .ringer{position:absolute;inset:0;color:#fff;text-align:center;pointer-events:none!important}
 .stage:not(.ringing) .ringer{display:none}
@@ -133,8 +148,8 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
  .full #answer{font-size:clamp(17px,1.6vw,22px)}
 }
 @media(max-aspect-ratio:4/3){
- .full .actor{--foot:300px;padding-top:150px}
- .full:has(.typing:not([hidden])) .actor{--foot:410px}
+ .full .actor{--foot:350px;padding-top:150px}
+ .full:has(.typing:not([hidden])) .actor{--foot:460px}
  .full #answer{max-height:136px;overflow-y:auto}
 }
 @media(max-width:820px){
@@ -189,6 +204,7 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
     <header><b>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><span id="tongue" hidden></span></header>
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
+    <button type="button" class="zoom" id="free" hidden>Hands-free</button>
     <div class="words" aria-live="polite"><p id="said"></p><p id="answer"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
@@ -201,6 +217,8 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
     <div class="bar">
       <button type="button" id="mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span>Mute</span></button>
       <button type="button" id="type" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Type</span></button>
+      <button type="button" id="hold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="hold-text">Hold to talk</span></button>
+      <button type="button" id="raise" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V6.500a1.500 1.500 0 0 1 3 0V11M10 10.500v-6a1.500 1.500 0 0 1 3 0V11M13 10.500v-5a1.500 1.500 0 0 1 3 0V12M16 12V8.500a1.500 1.500 0 0 1 3 0V15a6.500 6.500 0 0 1-6.500 6.500c-3 0-4.500-1.300-6-3.700L4.200 14a1.500 1.500 0 0 1 2.500-1.600L8 14"/></svg><span>Raise hand</span></button>
       <button type="button" id="hush"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg><span>Stop talking</span></button>
       <button type="button" id="end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c5-5 13-5 18 0l-2.5 3-4-1.500V13a9 9 0 0 0-5 0v2.5L5.5 17z" fill="currentColor"/></svg><span>End</span></button>
     </div>

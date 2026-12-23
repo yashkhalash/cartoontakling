@@ -42,6 +42,13 @@ class EarsTest(unittest.TestCase):
     def test_noise_is_not_speech(self):
         noise = {"text": "Thank you. Hi", "language": "english", "segments": [{"text": " Thank you.", "no_speech_prob": 0.9}, {"text": " Hi", "no_speech_prob": 0.1}]}
         self.assertEqual(self.ears(noise).hear(b"x", "audio/mp4")["text"], "Hi")
+        for text, noise, sure, kept in (
+            (" Thanks for watching!", 0.1, -0.2, False), (" Thank you.", 0.05, -0.2, True), (" Thank you.", 0.4, -0.3, False), (" You", 0.1, -0.9, False),
+            (" mumble", 0.4, -1.2, False), (" mumble", 0.1, -1.7, False), (" કેમ છો", 0.1, -0.9, True), (" stop", 0.2, -0.8, True),
+        ):
+            with self.subTest(text=text, noise=noise, sure=sure):
+                heard = self.ears({"segments": [{"text": text, "no_speech_prob": noise, "avg_logprob": sure}]}).hear(b"x", "audio/wav")
+                self.assertEqual(heard["text"], text.strip() if kept else "")
         too_short = HTTPError("", 400, "", {}, io.BytesIO())
         self.assertEqual(self.ears(too_short).hear(b"x", "audio/webm")["text"], "")
 

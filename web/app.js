@@ -187,12 +187,16 @@
 
   // ---- live call
 
-  const TICK = 50, SPEECH = 250, PAUSE = 650, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
+  const TICK = 50, SPEECH = 100, PAUSE = 650, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
+  const VOICE = 0.5; // how clear a voice must be, from 0 to 1. Higher ignores more noise, but may miss a soft voice
   let call = null, history = [], turn = null;
-  let mic = null; // { stream, meter, muted, levels, floor, leak, tape, length }: tape holds the last seconds of sound
+  let mic = null; // { stream, meter, muted, levels, floor, near, leak, tape, length }: tape holds the last seconds of sound, near is how loud the child was
   let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age }. from is its place on the tape
   let cutIn = null; // the same, while the child may be starting to talk over the character
   let hearing = null; // what is being turned into text now
+  let holding = null; // what is said while "Hold to talk" is pressed, like ear
+  let holdOnly = false; // true after the first hold: Elvo then listens only while the button is pressed, or for a raised hand
+  let raised = null; // the timer that lowers the hand when nothing is said
   let echo = 0; // how loud the character was just now
 
   // "Stop" in the languages we know. It ends the talking, and gets no answer. Other languages go to the AI.
@@ -223,7 +227,51 @@
   // Stops thinking, talking and listening.
   function quiet() {
     if (turn) { turn.abort(); turn = null; }
-    ear = null; dropCutIn(); stopSpeech(); setMode('idle');
+    ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
+  }
+
+  function showHold() {
+    $('hold').setAttribute('aria-pressed', String(!!holding)); $('hold-text').textContent = holding ? 'Let go to send' : 'Hold to talk';
+    $('free').hidden = !holdOnly;
+  }
+  function micReady() {
+    if (!call?.connected) return false;
+    if (!mic) { note('The microphone is off. Allow it in your browser and call again, or press Type.'); return false; }
+    if (mic.muted) mute();
+    return true;
+  }
+  // Hold to talk: listens from the press until the button is let go, however noisy the room is.
+  function holdStart() {
+    if (holding || !micReady()) return;
+    lowerHand(); quiet(); note(); wakeSound();
+    holdOnly = true; holding = begin(); showHold(); setMode('listening');
+  }
+  function holdEnd() {
+    const mine = holding;
+    if (!mine || mine.over) return;
+    mine.over = true;
+    setTimeout(() => { // the end of the last word is still on its way
+      if (holding !== mine) return;
+      holding = null; showHold();
+      if (mine.age < 400) { setMode('idle'); return note('Keep the button pressed while you talk.'); }
+      hear(mine, true);
+    }, 200);
+  }
+  function handsFree() { holdOnly = false; if (!holding) listen(); showHold(); }
+
+  // Raise hand: Elvo stops, looks at the child and listens to one thing. The hand goes down when the child has spoken.
+  function raiseHand() {
+    if (raised) { lowerHand(); if (holdOnly) { ear = null; setMode('idle'); } return; }
+    if (!micReady()) return;
+    if (speech || turn) quiet();
+    note(); wakeSound(); character.gesture('nod');
+    raised = setTimeout(() => { if (ear?.spoken) return; lowerHand(); if (holdOnly && ear) { ear = null; setMode('idle'); } }, 10000);
+    $('raise').setAttribute('aria-pressed', 'true');
+    listen(); $('state').textContent = 'Yes? I am listening';
+  }
+  function lowerHand() {
+    if (raised && ear) $('state').textContent = MODES.listening;
+    clearTimeout(raised); raised = null; $('raise').setAttribute('aria-pressed', 'false');
   }
 
   async function post(path, type, body, signal) {
@@ -265,12 +313,13 @@
 
   // Listens until the child has spoken and then paused.
   function listen() {
-    if (!call?.connected || !mic || mic.muted || turn || speech || ear) return;
+    if (!call?.connected || !mic || mic.muted || turn || speech || ear || holding) return;
+    if (holdOnly && !raised) return setMode('idle');
     ear = cutIn?.sure ? cutIn : begin(); // the child may have begun just before the character finished
     dropCutIn();
     if ($('state').textContent !== MODES.listening) setMode('listening');
   }
-  function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0 }; }
+  function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0, loud: 0 }; }
   function startsNow(talk) { talk.from = Math.max(0, mic.length - BEFORE / 1000 * sound.sampleRate); } // a little earlier, for the first letter
 
   // The tape from one place until now, as a WAV file. 16,000 samples a second are enough for speech.
@@ -293,13 +342,39 @@
 
   function dropCutIn() { cutIn = null; volume?.gain.setTargetAtTime(1, sound.currentTime, 0.05); }
 
+  // True if the sound is a voice. A voice repeats itself 80 to 500 times a second, which is its pitch. Bangs, wind, water,
+  // traffic and rustling do not. Children's voices are at about 200 to 450, and adults are heard too.
+  function isVoice(meter) {
+    const wave = new Float32Array(2048); meter.getFloatTimeDomainData(wave);
+    const step = Math.max(1, Math.round(sound.sampleRate / 8000)), rate = sound.sampleRate / step;
+    const x = Array.from({ length: Math.floor(wave.length / step) }, (_, i) => { let sum = 0; for (let j = 0; j < step; j++) sum += wave[i * step + j]; return sum / step; });
+    // How much the sound is like itself a little later, from -1 to 1.
+    const alike = lag => {
+      let both = 0, a = 0, b = 0;
+      for (let i = 0; i + lag < x.length; i++) { both += x[i] * x[i + lag]; a += x[i] ** 2; b += x[i + lag] ** 2; }
+      return both / (Math.sqrt(a * b) || 1);
+    };
+    let lowest = 1;
+    for (let lag = 2; lag <= rate / 80; lag++) {
+      const now = alike(lag);
+      lowest = Math.min(lowest, now);
+      if (lag >= rate / 500 && now > VOICE && now - lowest > 0.4) return true; // it went away and came back
+    }
+    return false;
+  }
+  // Louder than the room, not much further away than the child who was heard before, and a voice.
+  function hearsVoice(level) {
+    mic.near *= 0.997; // forgotten in about 20 seconds, so a quieter child is heard too
+    return level > Math.max(0.012, mic.floor * 2.5, mic.near * 0.3) && isVoice(mic.meter);
+  }
+
   // Lets the child talk over the character, or go on talking while it thinks.
   function watchCutIn(level) {
-    if (!call?.connected || !mic || mic.muted || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
+    if (!call?.connected || !mic || mic.muted || holdOnly || holding || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
     // The microphone may still hear the character. How much differs between computers, so it is measured while it talks.
     const loud = level > Math.max(0.012, mic.floor * 2.5, echo * mic.leak * 2);
     if (echo > 0.05 && !loud) mic.leak = Math.max(0.03, level / echo, mic.leak * 0.97);
-    if (loud) {
+    if (loud && hearsVoice(level)) {
       if (!cutIn) {
         cutIn = begin(); startsNow(cutIn);
         // Talk softly at once, because the browser mutes the microphone when both are loud.
@@ -313,12 +388,13 @@
     } else if (cutIn && (cutIn.quiet += TICK) >= 300) dropCutIn(); // a click or a bump: talk on
   }
 
-  async function hear(talk) {
-    hearing = talk;
+  async function hear(talk, held = false) {
+    hearing = talk; lowerHand();
     const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal));
     if (hearing === talk) hearing = null;
     if (!heard) return;
-    if (!heard.text) return listen();
+    if (!heard.text) { listen(); if (held) note('I did not hear you. Hold the button and try again.'); return; }
+    if (mic) mic.near = Math.max(mic.near, talk.loud);
     $('tongue').textContent = heard.language; $('tongue').hidden = !heard.language;
     ask(heard.text);
   }
@@ -329,16 +405,17 @@
     echo = Math.max(voice, echo * 0.85);
     $('stage').style.setProperty('--talking', speech?.sources.length ? Math.min(1, voice * 5).toFixed(2) : 0);
     const level = mic && !mic.muted ? loudness(mic.meter) : 0;
-    $('you').style.setProperty('--mic', ear ? Math.min(1, level * 7).toFixed(2) : 0);
-    $('you').className = `you ${!mic || mic.muted ? 'off' : ear ? 'on' : ''}`;
+    $('you').style.setProperty('--mic', ear || holding ? Math.min(1, level * 7).toFixed(2) : 0);
+    $('you').className = `you ${!mic || mic.muted ? 'off' : ear || holding ? 'on' : ''}`;
+    $('hold').style.setProperty('--mic', holding ? Math.min(1, level * 7).toFixed(2) : 0);
     if (mic) { // the quietest moment of the last 3 seconds is the noise of the room
       mic.levels = [...mic.levels, level].slice(-60);
       mic.floor = Math.min(...mic.levels);
     }
+    if (holding) { holding.age += TICK; holding.loud = Math.max(holding.loud, level); if (holding.age >= LONGEST) holdEnd(); return; }
     if (!ear) return watchCutIn(level);
-    const loud = level > Math.max(0.012, mic.floor * 2.5); // louder than the room
     ear.age += TICK;
-    if (loud) { if (!ear.spoken) startsNow(ear); ear.spoken += TICK; ear.quiet = 0; } else ear.quiet += TICK;
+    if (hearsVoice(level)) { if (!ear.spoken) startsNow(ear); ear.spoken += TICK; ear.quiet = 0; ear.loud = Math.max(ear.loud, level); } else ear.quiet += TICK;
     const enough = ear.spoken >= SPEECH;
     if (enough && (ear.quiet >= PAUSE || ear.age >= LONGEST)) { const mine = ear; ear = null; return hear(mine); }
     if (!enough && ear.quiet >= PAUSE) ear.spoken = 0; // a click or a bump
@@ -347,18 +424,19 @@
 
   async function openMic(current) {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true } });
       await tapeReady;
       if (call !== current) return stream.getTracks().forEach(track => track.stop());
       const meter = sound.createAnalyser();
-      const source = sound.createMediaStreamSource(stream), mine = { stream, meter, muted: false, levels: [], floor: 0, leak: 0.12, tape: [], length: 0 };
-      source.connect(meter);
+      const source = sound.createMediaStreamSource(stream), mine = { stream, meter, muted: false, levels: [], floor: 0, near: 0, leak: 0.12, tape: [], length: 0 };
+      const clean = sound.createBiquadFilter(); clean.type = 'highpass'; clean.frequency.value = 120; // no rumble or hum
+      source.connect(clean).connect(meter);
       const recorder = new AudioWorkletNode(sound, 'tape', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
       recorder.port.onmessage = ({ data }) => {
         mine.tape.push(data); mine.length += data.length;
         while (mine.tape.length * data.length > sound.sampleRate * (LONGEST / 1000 + 5)) mine.tape.shift();
       };
-      source.connect(recorder);
+      clean.connect(recorder);
       mic = mine;
     } catch {
       return 'The microphone is off. Allow it in your browser and call again, or press Type.';
@@ -472,7 +550,7 @@
 
   function endCall() {
     const old = call; call = null;
-    quiet(); setMood('happy'); note();
+    holdOnly = false; lowerHand(); quiet(); setMood('happy'); note();
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
@@ -490,7 +568,7 @@
     if (!mic) return note('The microphone is off. Allow it in your browser and call again.');
     mic.muted = !mic.muted; mic.stream.getTracks().forEach(track => { track.enabled = !mic.muted; });
     $('mute').setAttribute('aria-pressed', String(mic.muted));
-    if (mic.muted && ear) { ear = null; setMode('idle'); } else listen();
+    if (mic.muted) { lowerHand(); if (ear || holding) { ear = null; holding = null; showHold(); setMode('idle'); } } else listen();
   }
   function interrupt() { if (call && (speech || turn)) { quiet(); listen(); } }
 
@@ -509,6 +587,13 @@
   $('end').onclick = endCall; $('mute').onclick = mute;
   $('type').onclick = () => typing($('typing').hidden);
   $('zoom').onclick = zoom;
+  const hold = $('hold');
+  hold.onpointerdown = event => { if (event.button) return; hold.setPointerCapture(event.pointerId); holdStart(); };
+  hold.onpointerup = hold.onpointercancel = hold.onlostpointercapture = holdEnd;
+  hold.onkeydown = event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if (!event.repeat) holdStart(); } };
+  hold.onkeyup = hold.onblur = holdEnd;
+  hold.oncontextmenu = event => event.preventDefault(); // a long press on a phone
+  $('raise').onclick = raiseHand; $('free').onclick = handsFree;
   $('hush').onclick = $('character').onclick = interrupt;
   $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
   $('open-controls').onclick = () => { stopSpeech(); show('controls'); };
