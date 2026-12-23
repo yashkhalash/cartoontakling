@@ -89,6 +89,8 @@ Keep `.env` private. Only the Python server reads it, and the keys are never sen
 
 ## When the page opens
 
+First comes a 9-second story without sound: a child is bored with homework, a parent says "Study!", then the child opens the app and Elvo jumps out of the tablet. **Skip** or the Esc key ends it. It is left out when the device is set to reduce motion. The words and the seconds are at the top of `web/intro.js`.
+
 Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, jokes, counting, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
 
 The eleven lines are in `INVITE` in `web/app.js`, in English, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
@@ -196,6 +198,7 @@ If the device is set to reduce motion, the character stands still and only its f
 | `web/character.riv` | The character as a Rive file: picture, bones, moves, moods and mouth shapes |
 | `web/character.js` | Loads the Rive file and sets its inputs |
 | `web/index.html`, `web/app.js` | The page, the live call, its buttons and playing the speech |
+| `web/intro.js`, `web/intro.css` | The short story when the page opens |
 | `web/rive/` | Rive's web player, version 2.61.0 (MIT licence) |
 | `web/background.jpg` | The landscape behind the character |
 | `rive-source/` | The script that builds `character.riv`, and the picture layers it uses |

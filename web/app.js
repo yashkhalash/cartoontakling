@@ -581,7 +581,7 @@
   }
 
   try { character = await createCharacter($('character')); }
-  catch { $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
+  catch { intro.skip(); $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
 
   $('start').onclick = startCall; $('start').disabled = false;
   $('end').onclick = endCall; $('mute').onclick = mute;
@@ -612,5 +612,6 @@
   if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
   if (!speech && !$('note').textContent) note();
   addEventListener('click', firstClick);
+  intro.ready(); await intro.done; // the short story comes first
   if (!inviting && !call) invite();
 })();
