@@ -67,6 +67,57 @@ class EarsTest(unittest.TestCase):
             with self.subTest(kind), self.assertRaises(VoiceError):
                 self.ears({}, key).hear(sound, kind)
 
+    def scribe(self, answers, key="", now=0):
+        """answers: for each language code (None is the first question) what Scribe says, or an exception."""
+        self.codes = []
+
+        def send(request, timeout):
+            if "groq" in request.full_url:
+                return io.BytesIO(b'{"text": "from groq", "language": "english"}')
+            code = next((c for c in ("hi", "gu") if f'name="language_code"\r\n\r\n{c}\r\n'.encode() in request.data), None)
+            self.codes.append(code)
+            if isinstance(answers[code], Exception):
+                raise answers[code]
+            text, language, score, share = answers[code]
+            words = [{"type": "word", "logprob": score}] if text else []
+            return io.BytesIO(json.dumps({"text": text, "language_code": language, "language_probability": share, "words": words}).encode())
+        return Ears(key, send, "scribe-key", lambda: self.now)
+
+    def test_clear_speech_needs_one_request(self):
+        for text, code, name in (("Hi there", "eng", "English"), ("કેમ છો", "guj", "Gujarati"), ("तू कसा आहेस", "mar", "Marathi"), ("Hola", "spa", "Spanish")):
+            with self.subTest(name):
+                ears = self.scribe({None: (text, code, -0.02, 0.97)})
+                self.assertEqual(ears.hear(b"x", "audio/wav", "Hindi"), {"text": text, "language": name})
+                self.assertEqual(self.codes, [None])
+        self.assertEqual(self.scribe({None: ("yes", "eng", 0, 0.12)}).hear(b"x", "audio/wav"), {"text": "yes", "language": "English"})
+        self.assertEqual(self.scribe({None: ("", "eng", 0, 0.12)}).hear(b"x", "audio/wav"), {"text": "", "language": ""})
+
+    def test_unclear_speech_is_tried_as_hindi_and_gujarati(self):  # scores from real recordings
+        bengali = {None: ("দেড় কানি", "ben", -0.2, 0.98), "hi": ("देर का नहीं", "hin", -0.29, 1), "gu": ("દેડકાની જેમ", "guj", -0.12, 1)}
+        self.assertEqual(self.scribe(bengali).hear(b"x", "audio/wav"), {"text": "દેડકાની જેમ", "language": "Gujarati"})
+        self.assertEqual(sorted(self.codes, key=str), [None, "gu", "hi"])
+        tamil = {None: ("டேர் கானி", "tam", -0.36, 1), "hi": ("देर का", "hin", -0.79, 1), "gu": ("દેડકા ની", "guj", -0.44, 1)}
+        self.assertEqual(self.scribe(tamil).hear(b"x", "audio/wav")["language"], "Tamil")
+        self.assertEqual(self.scribe(tamil).hear(b"x", "audio/wav", "Gujarati")["language"], "Gujarati")
+        story = {None: ("मनी वार्ता कहो", "hin", -0.06, 0.87), "hi": ("मनी वार्ता कहो", "hin", -0.06, 1), "gu": ("મની વાર્તા કહો", "guj", -0.14, 1)}
+        self.assertEqual(self.scribe(story).hear(b"x", "audio/wav", "Gujarati")["language"], "Gujarati")
+        switch = {None: ("मुझे कहानी सुनाओ", "hin", -0.01, 0.87), "hi": ("मुझे कहानी सुनाओ", "hin", -0.01, 1), "gu": ("मुझे कहानी सुनाओ", "guj", -0.01, 1)}
+        self.assertEqual(self.scribe(switch).hear(b"x", "audio/wav", "Gujarati")["language"], "Hindi")  # the child changed the language
+        joke = {None: ("Joke சாம்பரோ", "tam", -0.55, 1), "hi": VoiceError("x"), "gu": ("Joke સાંભળો", "guj", -0.4, 1)}
+        self.assertEqual(self.scribe(joke).hear(b"x", "audio/wav")["text"], "Joke સાંભળો")
+        other_script = {None: ("みんな", "jpn", -0.5, 1), "hi": ("みんな", "hin", -0.1, 1), "gu": VoiceError("x")}
+        self.assertEqual(self.scribe(other_script).hear(b"x", "audio/wav")["language"], "Japanese")
+
+    def test_groq_listens_when_scribe_fails(self):
+        self.now = 0
+        ears = self.scribe({None: URLError("offline")}, KEY)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for self.now, asked in ((0, 1), (30, 1), (61, 2)):  # not asked again for a minute
+                self.assertEqual(ears.hear(b"x", "audio/wav")["text"], "from groq")
+                self.assertEqual(len(self.codes), asked)
+        with self.assertRaisesRegex(VoiceError, "internet"):
+            self.scribe({None: URLError("offline")}).hear(b"x", "audio/wav")
+
     def test_api(self):
         server = make_server(0, ears=self.ears({"text": "Hi", "language": "english"}))
         threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -1,17 +1,17 @@
 # Elvo: Cartoon Character App
 
-A live call with Elvo, a cartoon character. Talk or type, and it answers in the same language. Groq (or a backup AI) writes a short reply, ElevenLabs says it, and the mouth moves to match. Without keys it runs in demo mode, with fixed replies and no sound. There is no login yet.
+A live call with Elvo, a cartoon character. Talk or type, and it answers in the same language. GPT-6 Luna (or a backup AI) writes a short reply, ElevenLabs says it, and the mouth moves to match. Without keys it runs in demo mode, with fixed replies and no sound. There is no login yet.
 
 ## Project at a glance
 
 - **Cartoon character:** Rive
 - **Voice:** ElevenLabs (Eleven v3 Conversational)
-- **Reply:** Groq (GPT-OSS 120B)
+- **Reply:** OpenAI (GPT-6 Luna)
 
 How one turn works:
 
 1. The user speaks, and Groq turns the speech into text. Typing skips this step.
-2. Groq writes a short reply, and a second model checks that it is safe.
+2. GPT-6 Luna writes a short reply, and a second request checks that it is safe.
 3. ElevenLabs turns the reply into speech.
 4. Rive moves the character's mouth and face in the browser to match.
 
@@ -28,9 +28,9 @@ US dollars a month, before tax. The total depends on how many hours a day all 10
 | Server and backup | $15 | $15 | $15 |
 | Rive | $0 | $0 | $0 |
 | ElevenLabs | $196 | $1,567 | $4,700 |
-| LLMs and listening (Groq) | $36 | $288 | $864 |
+| Replies (GPT-6 Luna) and listening (Groq) | $31 | $250 | $750 |
 | GPU | $0 | $0 | $0 |
-| **Total** | **about $250** | **about $1,870** | **about $5,580** |
+| **Total** | **about $240** | **about $1,830** | **about $5,470** |
 
 ### 100 daily users, compared with other services
 
@@ -40,12 +40,12 @@ Estimate for 100 daily users, 10 minutes each: 30,000 minutes a month. US dollar
 | --- | --- | --- | --- |
 | Animation | $0 | $3,000 to $6,600 | about $1,000 |
 | Voice (ElevenLabs) | $326 | $326 | $326 |
-| Listening and replies (Groq) | $60 | $60 | $60 |
+| Replies (GPT-6 Luna) and listening (Groq) | $52 | $52 | $52 |
 | Server and backup | $15 | $15 | $15 |
 | GPU | $0 | $0 | $0 |
 | **Total** | **about $400** | **about $3,400 to $7,000** | **about $1,400** |
 
-- **This project:** assumes 4 replies a minute of 68 characters each. Longer replies cost more. The Groq figure is an estimate.
+- **This project:** assumes 4 replies a minute of 68 characters each. Longer replies cost more. The Luna and Groq figure is an estimate.
 - **[LemonSlice](https://lemonslice.com/pricing):** $0.10 to $0.22 a minute for the video only, depending on the plan.
 - **[bitHuman](https://docs.bithuman.ai/pricing):** Expression 2, its model for cartoon characters, in its cloud: 4 credits a minute, so 120,000 credits a month. The $999 plan includes 250,000.
 - **GPU:** only needed to host AI models ourselves. One [RunPod](https://www.runpod.io/pricing) GPU running all month costs about $200 (RTX A5000), $650 (RTX 4090) or $1,530 (A100 80 GB).
@@ -55,10 +55,11 @@ Estimate for 100 daily users, 10 minutes each: 30,000 minutes a month. US dollar
 Until these are settled, let only adults test it.
 
 - **ElevenLabs:** its [policy](https://elevenlabs.io/use-policy) (9 October 2026) prohibits apps directed at people under 18 unless ElevenLabs has approved them in writing.
+- **OpenAI:** its [agreement](https://openai.com/policies/services-agreement/) does not let minors use its services without consent from a parent or guardian. Ask OpenAI in writing about an app for young children.
 - **Groq:** its [agreement](https://console.groq.com/docs/legal/services-agreement) says users of its cloud services must be 18 or older, and its privacy policy says its services are not directed to children. Ask Groq in writing whether your app is allowed.
 - **Gemini:** Google's [terms](https://ai.google.dev/gemini-api/terms) do not allow the Gemini API in apps directed at, or likely to be used by, people under 18. Leave `GEMINI_API_KEY` empty for a children's app.
 - **OpenRouter:** its [terms](https://openrouter.ai/terms) say users must be 18 or older. Ask it too.
-- **Microphone:** during a call, each thing the child says is sent to Groq to turn it into words. This app does not save the recording. Get a parent's consent, and check the children's privacy law where you are.
+- **Microphone:** during a call, each thing the child says is sent to ElevenLabs to turn it into words (to Groq if ElevenLabs does not answer), and the words are sent to an AI service for the answer. This app does not save the recording, but ElevenLabs, Groq and OpenAI may keep data for a time under their own terms. Get a parent's consent, and check the children's privacy law where you are.
 - **AI mistakes:** a second model checks every reply, but it can miss things. An adult should stay nearby.
 
 ## Run it
@@ -77,19 +78,17 @@ Do not open `web/index.html` by double-clicking. The browser blocks the Rive fil
 
 ## Add your keys
 
-1. Make an ElevenLabs key at https://elevenlabs.io/app/settings/api-keys. It needs the Text to Speech permission.
+1. Make an ElevenLabs key at https://elevenlabs.io/app/settings/api-keys. It needs the Text to Speech and Speech to Text permissions.
 2. Copy the example settings file:
    - Windows: `copy .env.example .env`
    - Mac and Linux: `cp .env.example .env`
 3. Open `.env` in a text editor and put the key after `ELEVENLABS_API_KEY=`. On Windows, check that Notepad did not name the file `.env.txt`.
-4. Do the same for `GROQ_API_KEY=`, with a key from https://console.groq.com/keys.
+4. Do the same for `OPENAI_API_KEY=`, with a key from https://platform.openai.com/api-keys, and for `GROQ_API_KEY=`, with a key from https://console.groq.com/keys. Groq is also the backup for listening.
 5. Restart the server. The demo message on the page is gone.
 
 Keep `.env` private. Only the Python server reads it, and the keys are never sent to the browser. If you set the same names as system environment variables, those are used instead of the file.
 
 ## When the page opens
-
-First comes a blurred screen with only a big, bouncing **Tap to start** button, because browsers block sound until a tap. Then a story of about 10 seconds plays with music, sound effects and Elvo's voice: a child is bored with homework, a parent says "Study!", then the child opens the app and Elvo jumps out of the tablet. **Skip** or the Esc key ends it. It is left out when the device is set to reduce motion. Without a tap it starts by itself after 10 seconds, silent until a tap. The voice uses about 85 ElevenLabs characters each time and nothing is saved. The words and the seconds are at the top of `web/intro.js`.
 
 Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, jokes, counting, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
 
@@ -97,13 +96,21 @@ The eleven lines are in `INVITE` in `web/app.js`, in English, Hindi and Gujarati
 
 Browsers block sound until the first click on a page, so until then the words are shown in a bubble. A click anywhere lets Elvo speak.
 
-Each line is sent to ElevenLabs once for each time the page is opened, about 650 characters for the whole list. Repeats are played from the page's memory and cost nothing. Nothing is saved on disk.
+The fixed lines (this list and the hello at the start of a call) are sent to ElevenLabs once. The server saves each one in `fixed_lines/` as a sound file (`.wav`) with its mouth shapes (`.txt`), and uses it for every visit, also after a restart, at no cost and without counting toward `DAILY_LIMIT`. If you change the words of a line or the voice, the new line is bought and saved the first time it is said. To make a line again, delete its two files and restart. Commit the folder, so the online app has the files too. Chat replies and typed text are always new and are never saved.
+
+## On a phone
+
+The page fits phones and tablets, upright or on their side. Upright, Elvo fills the screen above a sheet with the call button, and a call has one row of buttons at the bottom. The screen stays on during a call where the browser allows it.
+
+To see this on a computer, press the phone, tablet or laptop icon at the top right of the home page. The real page then runs inside a drawing of that device, with **Rotate** to turn it, and calls work there too. **Close** goes back. The sizes are in `DEVICES` in `web/screens.html`. A real phone can still differ a little, such as in its keyboard and sound.
+
+To use it like an app, open its `https` address on the phone. Android Chrome: press **Add Elvo to this device**, or use the browser menu. iPhone Safari: **Share**, then **Add to Home Screen**. It then opens full screen with its own icon. It still needs the internet. The name, colours and icons are in `web/manifest.webmanifest` and `web/icons/`.
 
 ## Put it online with Render
 
 1. Push the code to GitHub. `.env` stays on your computer.
 2. On render.com, make a **Web Service** from the repository. Language: Python 3. Build command: `python --version` (there is nothing to install). Start command: `python server.py`. Health check path: `/health`.
-3. Under **Environment Variables**, add `APP_PASSWORD` (12 or more characters), `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` and `GROQ_API_KEY`. Render gives the address and the port by itself.
+3. Under **Environment Variables**, add `APP_PASSWORD` (12 or more characters), `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
 4. Deploy, open the `onrender.com` address, leave the user name empty or type anything, and enter the password.
 
 ## Put it online with Railway
@@ -112,33 +119,34 @@ The app needs a server that is always running, so it fits Railway as it is. It d
 
 1. In this folder, run `npx @railway/cli login`, then `npx @railway/cli init` and `npx @railway/cli up`. This sends the code from your computer, without `.env`. The first start fails until step 3 is done.
 2. On railway.com, open the service, then **Settings > Networking > Generate Domain**.
-3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `APP_PASSWORD` (12 or more characters). Deploy again.
+3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `APP_PASSWORD` (12 or more characters). Deploy again.
 4. Open the address. Any user name works with your password.
 
-`DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs and Groq too.
+`DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
 
 ## How the chat works
 
 - **Talking:** just speak. Elvo answers soon after you pause, then listens again. You can talk over it at any time, like on a real call: say "stop" and it goes quiet and listens, or ask something new and it drops the old answer. **Stop talking** and tapping the character do the same. If it interrupts itself, lower the volume or use headphones.
-- **Hold to talk:** best in a noisy room. Keep the button pressed while you talk, and let go to send, up to 15 seconds. The space bar works too when the button is selected. After the first use Elvo listens only while it is pressed. Press **Hands-free** to go back.
+- **Hold to talk:** nobody has to use it, because Elvo listens by itself during the whole call. It only helps in a very noisy room: keep it pressed while you talk, and let go to send, up to 15 seconds. The space bar works too when the button is selected. Afterwards Elvo goes on listening by itself.
 - **Raise hand:** press it while Elvo talks. Elvo stops, nods and listens to what you say, then the hand goes down. It also goes down after 10 quiet seconds.
-- **Background noise:** Elvo only reacts to sounds with the pitch of a voice, so bangs, traffic, water and rustling are ignored. What Whisper doubts is speech is dropped too. A television or other people talking nearby are voices, so they can still be heard: turn them down, sit close to the microphone, or press **Mute**. If soft voices are missed, lower `VOICE` in `web/app.js`; if noise gets through, raise it.
+- **Background noise:** Elvo only reacts to sounds with the pitch of a voice, so bangs, traffic, water and rustling are ignored. A sound without words gets no answer. A television or other people talking nearby are voices, so they can still be heard: turn them down, sit close to the microphone, or press **Mute**. If soft voices are missed, lower `VOICE` in `web/app.js`; if noise gets through, raise it.
 - **Typing:** press **Type**. This also works without a microphone.
-- **Language:** detected from your voice by `whisper-large-v3-turbo` on Groq, for each thing you say. The page shows which one it heard. Short words can be mistaken for a similar language. The greeting uses the browser's language if it is Hindi or Gujarati, otherwise English.
+- **Language:** detected from the voice by ElevenLabs Scribe v2, for each thing the child says. When the first answer is in doubt, the sound is also tried as Hindi and as Gujarati, and the best fit wins, with a small lean towards the language spoken just before. That costs two more requests, only for unclear speech. The reply model is told which language was heard. The page shows it too. One short, unclear word can still be mistaken; a whole sentence works best. If Scribe does not answer, Whisper on Groq listens, which is weaker in Hindi and Gujarati. The greeting uses the browser's language if it is Hindi or Gujarati, otherwise English.
 - **View:** the call shows the full body. Press **Close up** for a nearer view, and **Full body** to go back.
 - **Face:** the reply also chooses the mood: happy, excited, caring or surprised. Elvo smiles after talking and now and then while listening, and laughs after a joke, but not when the talk is about something sad.
 - **Browser:** any current browser with a microphone. A phone needs an `https` address for the microphone, so for now use it on the computer that runs the server.
 - **Replies:** one model writes them and a second request checks them. If the check says no, the character says a fixed, safe line. If the check fails, nothing is shown. The rules are at the top of `brain.py`.
 - **Quality:** English and Hindi are the strongest. Gujarati and smaller languages are weaker, so have a speaker review them.
-- **Order:** Groq first, then Gemini, then OpenRouter. The next one is used when a service is down, out of limits or has a wrong key. The failed one is tried again after a short rest. A service without a key is skipped. To change the order or models, edit `SERVICES` in `brain.py`.
+- **Order:** OpenAI first, then Groq, then Gemini, then OpenRouter. The next one is used when a service is down, out of limits or has a wrong key. The failed one is tried again after a short rest. A service without a key is skipped. To change the order or models, edit `SERVICES` in `brain.py`.
 
 | Service | Setting in `.env` | Writes | Checks |
 | --- | --- | --- | --- |
+| OpenAI | `OPENAI_API_KEY` | `gpt-6-luna` | `gpt-6-luna` |
 | Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
 | Gemini | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` |
 | OpenRouter | `OPENROUTER_API_KEY` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
 
-- **Limits:** Groq's [published base limits](https://console.groq.com/docs/rate-limits) on 23 December 2026 were 10 requests a minute and 100 a day for each model. A spoken turn uses one request to each of three models. Listening has no backup service, but typing still works.
+- **Limits:** Groq's [published base limits](https://console.groq.com/docs/rate-limits) on 23 December 2026 were 10 requests a minute and 100 a day for each model. They only matter when Groq is used: one request for listening and two for a reply.
 - **Memory:** the last 12 messages are sent with each question. This app does not save the chat or the spoken replies.
 
 ## Choose the voice
@@ -186,20 +194,30 @@ While Elvo talks, each sentence gets a gesture that fits its words, such as an o
 
 If the device is set to reduce motion, the character stands still and only its face changes.
 
+## Rive and Blender side by side
+
+Under **Moves, moods and speech test**, **Test with** switches between **Rive (2D)** and **Blender (3D)**. Both use the same voice, mouth timing, moves and moods, so the same sentence can be compared on each. The Blender character has its own gesture buttons, one for each of its other 19 clips. **Back** returns to Rive, and calls always use Rive.
+
+The Blender character is about 2.3 MB plus 0.9 MB for three.js, loaded only when it is first chosen. After changing the model in Blender, replace `web/blender/mascot.glb`.
+
 ## Files
 
 | File | Job |
 | --- | --- |
 | `server.py` | Small Python web server |
 | `voice.py` | Settings, language, ElevenLabs, mouth timing and demo mode |
+| `fixed_lines/` | Saved sound and mouth shapes of the lines that never change |
 | `brain.py` | Chat replies, the order of AI services, safety rules and the reply check |
 | `ears.py` | Turns speech into text and detects the language |
 | `.env.example` | Example settings, to copy to `.env` |
 | `web/character.riv` | The character as a Rive file: picture, bones, moves, moods and mouth shapes |
 | `web/character.js` | Loads the Rive file and sets its inputs |
 | `web/index.html`, `web/app.js` | The page, the live call, its buttons and playing the speech |
-| `web/intro.js`, `web/intro.css` | The short story when the page opens |
+| `web/screens.html` | Shows the page inside a phone, tablet or laptop |
 | `web/rive/` | Rive's web player, version 2.61.0 (MIT licence) |
+| `web/blender/character3d.js` | The Blender character, with the same functions as `character.js` |
+| `web/blender/mascot.glb`, `web/blender/mascot.js` | The 3D model with its clips, and its player, copied from `Blender_Mascot_Package/app/` |
+| `web/blender/three/` | three.js, version 0.180.0 (MIT licence) |
 | `web/background.jpg` | The landscape behind the character |
 | `rive-source/` | The script that builds `character.riv`, and the picture layers it uses |
 

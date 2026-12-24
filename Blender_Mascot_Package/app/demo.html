@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mascot animation tester</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd95e,#2b1a52);--ink:light-dark(#2d1858,#f6efff);--btn:light-dark(#fff3c9,#432c78);--on:light-dark(#482882,#ffd95e);--onink:light-dark(#fff,#2b1a52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh;max-width:1240px;margin:auto}
+#stage{position:sticky;top:0;height:100vh;touch-action:pan-y}#stage canvas{display:block;width:100%!important;height:100%!important}
+#msg{position:absolute;inset:45% 0 auto;text-align:center}
+section{padding:32px 24px}h1{font-size:36px;line-height:1.05;font-weight:900;margin:0 0 8px}h2{font-size:18px;font-weight:900;margin:24px 0 8px}p{margin:0}
+.g{display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 16px Nunito,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--btn);color:var(--ink);cursor:pointer}
+button[aria-pressed=true],form button{background:var(--on);color:var(--onink)}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+form{display:flex;gap:8px}input{flex:1;font:500 16px Nunito,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--btn);color:var(--ink)}
+#d{min-height:3em;margin-top:16px}
+@media(max-width:700px){main{display:block}#stage{height:52vh;background:var(--bg);z-index:1}section{padding:16px}h1{font-size:32px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head><body><main>
+<div id="stage"><p id="msg" role="status">Loading the mascot…</p></div>
+<section><h1>Mascot animation tester</h1><p>Drag the mascot to turn it. The eyes follow your pointer.</p>
+<h2>Conversation and idle loops</h2><div class="g" id="loops"></div>
+<h2>One-time reactions</h2><div class="g" id="shots"></div>
+<p id="d" aria-live="polite"></p>
+<h2>Lip-sync</h2><form id="f"><input id="say" aria-label="Sentence to say" value="Hello! Shall we learn something new today?" autocomplete="off"><button>Say it</button></form>
+<p style="margin-top:8px">The mouth moves from the text. There is no sound here.</p></section></main>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {Mascot} from './mascot.js';
+const D=[{"name": "Idle", "loop": true, "desc": "Neutral breathing loop. Default state."}, {"name": "Wave", "loop": false, "desc": "Hello or goodbye wave."}, {"name": "Smile", "loop": false, "desc": "Warm smile with a head tilt."}, {"name": "Blink", "loop": false, "desc": "Single blink. Layer over any clip."}, {"name": "Listen", "loop": true, "desc": "Hand to ear, small nods. Use while the child speaks."}, {"name": "Think", "loop": true, "desc": "Hand to chin, eyes wander. Use while the AI is loading."}, {"name": "Talk", "loop": true, "desc": "Everyday explaining loop with mouth chatter."}, {"name": "Talk_Excited", "loop": true, "desc": "High-energy talking for praise and stories."}, {"name": "Nod_Yes", "loop": false, "desc": "Yes / correct."}, {"name": "Shake_No", "loop": false, "desc": "Gentle no / not quite."}, {"name": "Good_Job", "loop": false, "desc": "Thumbs-up."}, {"name": "Try_Again", "loop": false, "desc": "Encouragement after a wrong answer."}, {"name": "Celebrate", "loop": false, "desc": "Two jumps with arms up. Use for a correct answer or a finished lesson."}, {"name": "Clap", "loop": true, "desc": "Applause loop."}, {"name": "Laugh", "loop": false, "desc": "Belly laugh."}, {"name": "Happy", "loop": true, "desc": "Bouncy happy loop."}, {"name": "Surprised", "loop": false, "desc": "Quick gasp with wide eyes."}, {"name": "Confused", "loop": false, "desc": "Shrug and head tilt for \"I did not understand\"."}, {"name": "Sad", "loop": false, "desc": "Drooped shoulders and a sigh."}, {"name": "Present", "loop": false, "desc": "Shows content on the viewer's right (screen card, picture, question)."}, {"name": "Walk", "loop": true, "desc": "Walk in place. Move the object in the app."}, {"name": "Dance", "loop": true, "desc": "Side-to-side dance for songs and rewards."}, {"name": "Sleepy", "loop": true, "desc": "Dozing loop for when the app is inactive."}],$=i=>document.getElementById(i),stage=$('stage');
+try{
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;stage.append(r.domElement);
+const s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(24,1,.1,50),pm=new THREE.PMREMGenerator(r);
+s.environment=pm.fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.42;
+const key=new THREE.DirectionalLight(0xffffff,1.05);key.position.set(-1.5,3,3);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.radius=6;key.shadow.normalBias=.02;Object.assign(key.shadow.camera,{left:-1.2,right:1.2,top:1.6,bottom:-1.2});s.add(key);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3,48),new THREE.ShadowMaterial({opacity:.16}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;s.add(floor);
+const oc=new OrbitControls(cam,r.domElement);oc.enablePan=false;oc.enableZoom=false;oc.minPolarAngle=1;oc.maxPolarAngle=1.6;oc.target.set(0,.66,0);
+function fit(){const w=stage.clientWidth,h=stage.clientHeight;r.setSize(w,h,false);cam.aspect=w/h;const dist=Math.max(1.75,1.5/cam.aspect)/2/Math.tan(cam.fov*Math.PI/360);const v=cam.position.clone().sub(oc.target);if(v.length()<.01||!fit.on){v.set(0,.12,1);fit.on=1}cam.position.copy(oc.target).add(v.setLength(dist));cam.updateProjectionMatrix();oc.update()}
+fit();const ro=new ResizeObserver(fit);ro.observe(stage);
+const m=await Mascot.load('mascot.glb');m.object.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});s.add(m.object);$('msg').remove();
+for(const c of D){const b=document.createElement('button');b.textContent=c.name.replaceAll('_',' ');b.dataset.n=c.name;b.onclick=()=>{m.play(c.name);$('d').textContent=c.desc};(c.loop?$('loops'):$('shots')).append(b)}
+$('f').onsubmit=e=>{e.preventDefault();if(!m.speak($('say').value))return;m.setState('Talk');clearTimeout(m.t);const t=setInterval(()=>{if(!m.lipsync){clearInterval(t);if(m.state==='Talk')m.setState('Idle')}},200)};
+addEventListener('pointermove',e=>{const b=r.domElement.getBoundingClientRect();m.lookAt((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*3.2)});
+let shown;const ck=new THREE.Clock();function draw(dt){m.update(dt);r.render(s,cam);if(shown!==m.currentName){shown=m.currentName;document.querySelectorAll('[data-n]').forEach(b=>b.ariaPressed=b.dataset.n===shown)}}
+window.tester={m,draw,r};r.setAnimationLoop(()=>{if(!window.hold)draw(Math.min(ck.getDelta(),.05))});
+}catch(e){console.error(e);const p=$('msg')||stage.appendChild(document.createElement('p'));p.textContent='The 3D view could not load. Reload the page, or try a browser with WebGL turned on.'}
+</script>
+</body></html>

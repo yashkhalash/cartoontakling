@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from server import Handler, Public, make_server
 
 PASSWORD = "a long pässword"
+LINE = "Can you jump like a frog? Hop, hop, hop!"  # one of the lines in web/app.js
 
 
 class PublicTest(unittest.TestCase):
@@ -66,6 +67,12 @@ class PublicTest(unittest.TestCase):
         self.assertEqual(self.ask("/api/chat", b'{"messages": [{"role": "user", "text": "Hi"}]}')[0], 200)
         self.now = 86400
         self.assertEqual(self.speak(), 200)
+
+    def test_a_kept_line_does_not_count(self):
+        self.server.RequestHandlerClass.keywords["voice"].kept[LINE] = [{"audio": "", "format": "file", "mouths": []}]
+        for _ in range(5):
+            self.assertEqual(self.ask("/api/speak", json.dumps({"text": LINE, "keep": True}).encode())[0], 200)
+        self.assertEqual(self.public.counts, {})
 
     def test_settings(self):
         with patch.dict("os.environ", {"RAILWAY_PUBLIC_DOMAIN": "a.example", "APP_PASSWORD": "short"}, clear=True):
