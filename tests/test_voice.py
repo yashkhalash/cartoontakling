@@ -332,10 +332,11 @@ class ApiTest(VoiceCase):
         self.assertEqual((status, sorted(reply)), (200, ["audio", "format", "mouths"]))
 
     def test_fixed_lines_over_the_api(self):
+        line = "Can you jump like a frog? Hop, hop, hop!"
         self.start(self.voice())
-        for data in ({"text": "Hi", "keep": True}, {"text": "Hi", "keep": True}, {"text": "Bye"}, {"text": "Bye"}):
+        for data in ({"text": line, "keep": True}, {"text": line, "keep": True}, {"text": "Bye", "keep": True}, {"text": "Bye", "keep": True}):
             self.assertEqual(self.post(json.dumps(data).encode())[0], 200)
-        self.assertEqual([self.fake.body(i)["text"] for i in range(len(self.fake.requests))], ["Hi", "Bye", "Bye"])
+        self.assertEqual([self.fake.body(i)["text"] for i in range(len(self.fake.requests))], [line, "Bye", "Bye"])  # a stranger's own words are not kept
 
     def test_a_skipped_fixed_line_is_still_kept(self):
         voice = self.voice()

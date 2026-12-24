@@ -98,12 +98,20 @@ Browsers block sound until the first click on a page, so until then the words ar
 
 The fixed lines (this list and the hello at the start of a call) are sent to ElevenLabs once. The server saves each one in `fixed_lines/` as a sound file (`.wav`) with its mouth shapes (`.txt`), and uses it for every visit, also after a restart, at no cost and without counting toward `DAILY_LIMIT`. If you change the words of a line or the voice, the new line is bought and saved the first time it is said. To make a line again, delete its two files and restart. Commit the folder, so the online app has the files too. Chat replies and typed text are always new and are never saved.
 
+## On a phone
+
+The page fits phones and tablets, upright or on their side. Upright, Elvo fills the screen above a sheet with the call button, and a call has one row of buttons at the bottom. The screen stays on during a call where the browser allows it.
+
+To see this on a computer, press the phone, tablet or laptop icon at the top right of the home page. The real page then runs inside a drawing of that device, with **Rotate** to turn it, and calls work there too. **Close** goes back. The sizes are in `DEVICES` in `web/screens.html`. A real phone can still differ a little, such as in its keyboard and sound.
+
+To use it like an app, open its `https` address on the phone. Android Chrome: press **Add Elvo to this device**, or use the browser menu. iPhone Safari: **Share**, then **Add to Home Screen**. It then opens full screen with its own icon. It still needs the internet. The name, colours and icons are in `web/manifest.webmanifest` and `web/icons/`.
+
 ## Put it online with Render
 
 1. Push the code to GitHub. `.env` stays on your computer.
 2. On render.com, make a **Web Service** from the repository. Language: Python 3. Build command: `python --version` (there is nothing to install). Start command: `python server.py`. Health check path: `/health`.
-3. Under **Environment Variables**, add `APP_PASSWORD` (12 or more characters), `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
-4. Deploy, open the `onrender.com` address, leave the user name empty or type anything, and enter the password.
+3. Under **Environment Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
+4. Deploy, and open the `onrender.com` address.
 
 ## Put it online with Railway
 
@@ -111,8 +119,10 @@ The app needs a server that is always running, so it fits Railway as it is. It d
 
 1. In this folder, run `npx @railway/cli login`, then `npx @railway/cli init` and `npx @railway/cli up`. This sends the code from your computer, without `.env`. The first start fails until step 3 is done.
 2. On railway.com, open the service, then **Settings > Networking > Generate Domain**.
-3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `APP_PASSWORD` (12 or more characters). Deploy again.
-4. Open the address. Any user name works with your password.
+3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY`, `GROQ_API_KEY` and `OPENROUTER_API_KEY`. Deploy again.
+4. Open the address.
+
+There is no password: anyone with the address can use the app and spend your credits, up to the limits.
 
 `DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
 
@@ -205,6 +215,7 @@ The Blender character is about 2.3 MB plus 0.9 MB for three.js, loaded only when
 | `web/character.riv` | The character as a Rive file: picture, bones, moves, moods and mouth shapes |
 | `web/character.js` | Loads the Rive file and sets its inputs |
 | `web/index.html`, `web/app.js` | The page, the live call, its buttons and playing the speech |
+| `web/screens.html` | Shows the page inside a phone, tablet or laptop |
 | `web/rive/` | Rive's web player, version 2.61.0 (MIT licence) |
 | `web/blender/character3d.js` | The Blender character, with the same functions as `character.js` |
 | `web/blender/mascot.glb`, `web/blender/mascot.js` | The 3D model with its clips, and its player, copied from `Blender_Mascot_Package/app/` |
