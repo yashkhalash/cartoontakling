@@ -108,4 +108,5 @@
   }
 
   window.createCharacter = createCharacter;
+  window.characterWords = { meanings: MEANINGS, letter: LETTER }; // the Blender character uses the same ones
 })();

@@ -67,6 +67,12 @@ class PublicTest(unittest.TestCase):
         self.now = 86400
         self.assertEqual(self.speak(), 200)
 
+    def test_a_kept_line_does_not_count(self):
+        self.server.RequestHandlerClass.keywords["voice"].kept["Hi"] = [{"audio": "", "format": "file", "mouths": []}]
+        for _ in range(5):
+            self.assertEqual(self.ask("/api/speak", b'{"text": "Hi", "keep": true}')[0], 200)
+        self.assertEqual(self.public.counts, {})
+
     def test_settings(self):
         with patch.dict("os.environ", {"RAILWAY_PUBLIC_DOMAIN": "a.example", "APP_PASSWORD": "short"}, clear=True):
             with self.assertRaises(ValueError):

@@ -1,0 +1,11 @@
+0.0 ee
+0.08 ll
+0.16 fv
+0.28 oh
+0.453 ee
+0.507 ss
+0.64 ah
+0.72 ee
+0.8 rr
+0.96 closed
+1.28 closed

@@ -91,19 +91,16 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 .bar button:hover svg{background:#fff}
 .bar [aria-pressed=true] svg{background:var(--violet);color:#fff}
 .slash{display:none}[aria-pressed=true] .slash{display:block}
-/* Hold to talk, and the raised hand. */
+/* Hold to talk is only a help in a noisy room, so it looks like the other buttons. */
 .bar{align-items:start}
-.bar #hold{display:flex;align-items:center;justify-content:center;gap:10px;width:220px;height:60px;border-radius:99px;background:var(--violet);font-size:19px;text-shadow:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .12s,background .12s}
-.bar #hold svg,.bar #hold:hover svg{width:28px;height:28px;padding:0;border-radius:0;background:none;color:inherit}
-.bar #hold[aria-pressed=true]{background:#1f8a5b;transform:scale(1.06);box-shadow:0 0 0 calc(4px + var(--mic,0)*14px) #7ee0a880}
+.bar #hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bar #hold[aria-pressed=true] svg{background:#1f8a5b;box-shadow:0 0 0 calc(4px + var(--mic,0)*14px) #7ee0a880}
 .bar #raise[aria-pressed=true] svg{background:#ffd75e;color:var(--ink);animation:wag .5s ease-in-out 3}
 @keyframes wag{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
-.zoom#free{top:164px;background:var(--violet);color:#fff}
 @media(max-width:700px){
  .bar{flex-wrap:wrap;justify-content:center;gap:10px 6px}
- .bar #hold{order:-1;width:min(340px,100%);margin:0 20px}
  .bar button{width:64px;font-size:12.5px}
- .bar button:not(#hold) svg{width:52px;height:52px;padding:14px}
+ .bar button svg{width:52px;height:52px;padding:14px}
  .bar #end svg{padding:11px}
 }
 #end svg,#end:hover svg{background:#d6325c;color:#fff;padding:14px}
@@ -117,7 +114,7 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
  from{background:#e4d5fa;box-shadow:0 0 0 100vmax #e4d5fa;transform:translate(calc(var(--cx) - var(--x)),calc(var(--cy) - var(--y))) scale(var(--s));clip-path:circle(calc(var(--r)/var(--s)) at var(--x) var(--y))}
  to{background:#e4d5fa00;box-shadow:0 0 0 100vmax #e4d5fa00;transform:none;clip-path:circle(150vmax at var(--x) var(--y))}
 }
-.ringing :is(header,.you,.zoom,.words,.state,#mute,#type,#hush,#hold,#raise,#free){display:none}
+.ringing :is(header,.you,.zoom,.words,.state,#mute,#type,#hush,#hold,#raise){display:none}
 .ringing .call{background:none}
 .ringer{position:absolute;inset:0;color:#fff;text-align:center;pointer-events:none!important}
 .stage:not(.ringing) .ringer{display:none}
@@ -158,12 +155,18 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
  .invite{left:50%;top:auto;bottom:0;width:max-content;max-width:92%;translate:-50% 0;border-radius:20px;font-size:16px;padding:10px 16px;text-align:center}
 }
 </style>
-<link rel="stylesheet" href="intro.css">
+<style>
+/* The Blender character stands in the same place as the Rive one, which only turns invisible. */
+#character,#mascot{grid-area:1/1}
+.stage.blender #character,.stage.blender .actor::before{visibility:hidden}
+</style>
+<script type="importmap">{"imports":{"three":"./blender/three/three.module.min.js","three/addons/":"./blender/three/"}}</script>
 </head>
 <body>
 <main class="stage" id="stage" data-view="home">
   <div class="actor">
     <canvas id="character" role="img" aria-label="Elvo, a lavender cartoon character with the letter e on each palm"></canvas>
+    <canvas id="mascot" role="img" aria-label="Elvo in 3D, a lavender character with the letter e on each palm" hidden></canvas>
     <p class="state" id="state" role="status">Waking up</p>
     <p class="invite" id="invite" aria-live="polite"></p>
   </div>
@@ -175,12 +178,17 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
       <button type="button" class="tap" id="start" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h7A2.5 2.5 0 0 1 15 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 16.5zM16.5 10.5 21 7.5v9l-4.5-3z" fill="currentColor"/></svg>
         Tap to call</button>
-      <p class="small">Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to Groq to turn it into words. This app does not save the recording.</p>
+      <!-- <p class="small">Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save the recording.</p>
       <button type="button" class="link" id="open-controls">Moves, moods and speech test</button>
+     -->
     </div>
 
     <div class="view" id="controls" hidden>
       <button type="button" class="link" id="close-controls">Back</button>
+    <div><h2>Test with</h2><div class="row" id="engine">
+      <button type="button" data-name="rive" aria-pressed="true">Rive (2D)</button>
+      <button type="button" data-name="blender" aria-pressed="false">Blender (3D)</button>
+    </div></div>
     <form id="say">
       <label for="text">What should I say?</label>
       <textarea id="text" rows="2" maxlength="300" dir="auto" placeholder="Hello! नमस्ते! નમસ્તે!"></textarea>
@@ -205,7 +213,6 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
     <header><b>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><span id="tongue" hidden></span></header>
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
-    <button type="button" class="zoom" id="free" hidden>Hands-free</button>
     <div class="words" aria-live="polite"><p id="said"></p><p id="answer"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
@@ -225,7 +232,6 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
     </div>
   </section>
 </main>
-<script src="intro.js"></script>
 <script src="rive/rive.js"></script>
 <script src="character.js"></script>
 <script src="app.js"></script>

@@ -18,7 +18,7 @@
     gu: 'કેમ છો મિત્ર! હું એલ્વો છું, તમારી કમ્પ્યુટરવાળી કાર્ટૂન દોસ્ત. આપણે શું વાત કરીએ?',
   };
   // Said on the home page, one after another, until the child calls. The first is the hello. Elvo cannot hear yet, so these are
-  // things to play along with, not questions that need an answer. Each is bought from ElevenLabs once for each time the page is opened.
+  // things to play along with, not questions that need an answer. Each is bought from ElevenLabs once and saved in fixed_lines/.
   const INVITE = {
     en: ["Hi there! I'm Elvo. I'm so happy to see you!", 'Joke time! What do you call a sleeping dinosaur? A dino-snore! Haha!', "Let's talk together! Tap the big purple button to call me!",
       "Let's play! Can you roar like a lion? One, two, three, roar!", "What is a cat's favourite colour? Purr-ple, just like me! Haha!", 'Guess what! An octopus has three hearts. Wow!',
@@ -139,13 +139,14 @@
   }
 
   // Says the text. Gives true when it was said to the end, false when it was stopped or failed.
-  // `kept`: an empty list is filled with the sound, and a full one is played again without asking ElevenLabs.
+  // `kept`: an empty list is filled with the sound, and a full one is played again without asking the server.
+  // The server also keeps these lines, so ElevenLabs is asked only once for all visits.
   function speak(text, kept) {
     return new Promise(done => { say(text, done, kept); });
   }
-  async function* fetchSpeech(text, signal) {
+  async function* fetchSpeech(text, signal, keep) {
     const reply = await fetch('api/speak', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal,
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, keep }), signal,
     }).catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
     if (!reply.ok) throw new Error((await reply.json()).error);
     for await (const part of lines(reply.body)) {
@@ -164,7 +165,7 @@
       let mouths = [], begin = 0, next = 0, playing = 0, complete = false;
       const finish = () => { if (speech === mine && complete && !playing) stopSpeech(true); };
       const parts = [];
-      for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal)) {
+      for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal, Boolean(kept))) {
         if (speech !== mine) return;
         const { audio } = part; mouths = part.mouths; parts.push(part);
         const source = sound.createBufferSource();
@@ -187,7 +188,7 @@
 
   // ---- live call
 
-  const TICK = 50, SPEECH = 100, PAUSE = 650, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
+  const TICK = 50, SPEECH = 100, PAUSE = 900, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
   const VOICE = 0.5; // how clear a voice must be, from 0 to 1. Higher ignores more noise, but may miss a soft voice
   let call = null, history = [], turn = null;
   let mic = null; // { stream, meter, muted, levels, floor, near, leak, tape, length }: tape holds the last seconds of sound, near is how loud the child was
@@ -195,7 +196,7 @@
   let cutIn = null; // the same, while the child may be starting to talk over the character
   let hearing = null; // what is being turned into text now
   let holding = null; // what is said while "Hold to talk" is pressed, like ear
-  let holdOnly = false; // true after the first hold: Elvo then listens only while the button is pressed, or for a raised hand
+  let tongue = ''; // the language the child spoke last in this call. It helps when the next words are short or unclear
   let raised = null; // the timer that lowers the hand when nothing is said
   let echo = 0; // how loud the character was just now
 
@@ -232,7 +233,6 @@
 
   function showHold() {
     $('hold').setAttribute('aria-pressed', String(!!holding)); $('hold-text').textContent = holding ? 'Let go to send' : 'Hold to talk';
-    $('free').hidden = !holdOnly;
   }
   function micReady() {
     if (!call?.connected) return false;
@@ -241,10 +241,11 @@
     return true;
   }
   // Hold to talk: listens from the press until the button is let go, however noisy the room is.
+  // Nobody has to use it: Elvo listens by itself all the time, also after a hold.
   function holdStart() {
     if (holding || !micReady()) return;
     lowerHand(); quiet(); note(); wakeSound();
-    holdOnly = true; holding = begin(); showHold(); setMode('listening');
+    holding = begin(); showHold(); setMode('listening');
   }
   function holdEnd() {
     const mine = holding;
@@ -253,19 +254,18 @@
     setTimeout(() => { // the end of the last word is still on its way
       if (holding !== mine) return;
       holding = null; showHold();
-      if (mine.age < 400) { setMode('idle'); return note('Keep the button pressed while you talk.'); }
+      if (mine.age < 400) return listen(); // only a tap: just go on listening
       hear(mine, true);
     }, 200);
   }
-  function handsFree() { holdOnly = false; if (!holding) listen(); showHold(); }
 
   // Raise hand: Elvo stops, looks at the child and listens to one thing. The hand goes down when the child has spoken.
   function raiseHand() {
-    if (raised) { lowerHand(); if (holdOnly) { ear = null; setMode('idle'); } return; }
+    if (raised) return lowerHand();
     if (!micReady()) return;
     if (speech || turn) quiet();
     note(); wakeSound(); character.gesture('nod');
-    raised = setTimeout(() => { if (ear?.spoken) return; lowerHand(); if (holdOnly && ear) { ear = null; setMode('idle'); } }, 10000);
+    raised = setTimeout(() => { if (!ear?.spoken) lowerHand(); }, 10000);
     $('raise').setAttribute('aria-pressed', 'true');
     listen(); $('state').textContent = 'Yes? I am listening';
   }
@@ -274,8 +274,8 @@
     clearTimeout(raised); raised = null; $('raise').setAttribute('aria-pressed', 'false');
   }
 
-  async function post(path, type, body, signal) {
-    const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': type }, body, signal })
+  async function post(path, type, body, signal, headers) {
+    const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': type, ...headers }, body, signal })
       .catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
     const answer = await reply.json();
     if (!reply.ok) throw new Error(answer.error);
@@ -295,14 +295,15 @@
     }
   }
 
-  async function ask(text) {
+  // `language` is known when the child spoke, not when the text was typed.
+  async function ask(text, language) {
     text = text.trim().slice(0, 300);
     if (!text) return;
     quiet(); wakeSound(); bubble('child', text);
     if (meansStop(text)) return listen();
     const messages = [...history, { role: 'user', text }].slice(-12);
     history = messages; // kept even if the child goes on talking before the answer
-    const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages }), signal));
+    const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language }), signal));
     if (!reply) return;
     history = [...messages, { role: 'assistant', text: reply.text }];
     bubble('friend', reply.text); setMood(reply.mood);
@@ -314,7 +315,6 @@
   // Listens until the child has spoken and then paused.
   function listen() {
     if (!call?.connected || !mic || mic.muted || turn || speech || ear || holding) return;
-    if (holdOnly && !raised) return setMode('idle');
     ear = cutIn?.sure ? cutIn : begin(); // the child may have begun just before the character finished
     dropCutIn();
     if ($('state').textContent !== MODES.listening) setMode('listening');
@@ -370,7 +370,7 @@
 
   // Lets the child talk over the character, or go on talking while it thinks.
   function watchCutIn(level) {
-    if (!call?.connected || !mic || mic.muted || holdOnly || holding || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
+    if (!call?.connected || !mic || mic.muted || holding || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
     // The microphone may still hear the character. How much differs between computers, so it is measured while it talks.
     const loud = level > Math.max(0.012, mic.floor * 2.5, echo * mic.leak * 2);
     if (echo > 0.05 && !loud) mic.leak = Math.max(0.03, level / echo, mic.leak * 0.97);
@@ -390,13 +390,13 @@
 
   async function hear(talk, held = false) {
     hearing = talk; lowerHand();
-    const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal));
+    const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal, { 'X-Language': tongue }));
     if (hearing === talk) hearing = null;
     if (!heard) return;
-    if (!heard.text) { listen(); if (held) note('I did not hear you. Hold the button and try again.'); return; }
+    if (!heard.text) { listen(); if (held) note('I did not hear you. Please say it again.'); return; }
     if (mic) mic.near = Math.max(mic.near, talk.loud);
-    $('tongue').textContent = heard.language; $('tongue').hidden = !heard.language;
-    ask(heard.text);
+    tongue = heard.language || tongue; $('tongue').textContent = heard.language; $('tongue').hidden = !heard.language;
+    ask(heard.text, heard.language);
   }
 
   // Watches the microphone and moves the sound meters.
@@ -479,7 +479,11 @@
   // Talks to the child on the home page until they call, and again after a call. Browsers block sound until the first click
   // on a page, so until then Elvo only shows the words in a bubble. A click anywhere lets Elvo say them.
   let inviting = 0, line = 0, voice = true; // the newest invite(), the next line, false when the voice does not work
-  const said = new Map(); // the sound of each line, only while the page is open
+  const said = new Map(); // the sound of each fixed line, only while the page is open
+  function sayFixed(text) {
+    if (!said.has(text)) said.set(text, []);
+    return speak(text, said.get(text));
+  }
   let clicked = false, onClick = () => {};
   function firstClick(event) {
     if (event.target.closest('button')) return; // a button does its own thing
@@ -501,8 +505,7 @@
       if (!canSpeak()) await Promise.race([wait(8), new Promise(done => { onClick = done; })]);
       if (!home()) break;
       if (canSpeak()) {
-        if (!said.has(text)) said.set(text, []);
-        const finished = await speak(text, said.get(text));
+        const finished = await sayFixed(text);
         if (!home()) break;
         if (!finished) voice = false; // no credits or no internet: only the bubble from now on
         else smile(FUNNY.test(text));
@@ -532,6 +535,7 @@
     const mine = call = { connected: false, seconds: 0 };
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
     $('clock').textContent = 'Calling'; $('tongue').hidden = true;
+    tongue = { hi: 'Hindi', gu: 'Gujarati' }[navigator.language.slice(0, 2)] || ''; // the language of the hello
     setMode('idle'); setMood('happy'); startRinging();
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
@@ -542,7 +546,7 @@
     history = [{ role: 'assistant', text: hello }];
     bubble('friend', hello); character.gesture('wave');
     if (problem) typing(true);
-    const greeting = speak(hello);
+    const greeting = sayFixed(hello);
     if (problem) note(problem);
     const finished = await greeting;
     if (call === mine) { listen(); if (finished) smile(); }
@@ -550,7 +554,7 @@
 
   function endCall() {
     const old = call; call = null;
-    holdOnly = false; lowerHand(); quiet(); setMood('happy'); note();
+    lowerHand(); quiet(); setMood('happy'); note();
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
@@ -580,8 +584,39 @@
     }
   }
 
-  try { character = await createCharacter($('character')); }
-  catch { intro.skip(); $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
+  // The test page can show the Rive or the Blender character. Calls and the home page always use Rive.
+  let rive, blender = null, loading = null, engine = 'rive'; // blender is loaded the first time it is chosen
+  function gestureButtons() {
+    $('gesture').replaceChildren();
+    addButtons('gesture', Object.fromEntries(character.gestures.map(name => [name, (name[0].toUpperCase() + name.slice(1)).replaceAll('_', ' ')])), name => character.gesture(name));
+  }
+  async function useEngine(name) {
+    engine = name; press('engine', name);
+    if (name === 'blender' && !blender) {
+      note('Loading the Blender character');
+      try {
+        loading ??= import('./blender/character3d.js').then(file => file.createCharacter3D($('mascot'), characterWords));
+        blender = await loading;
+      } catch (error) {
+        loading = null;
+        console.error(error);
+        if (engine === 'blender') { engine = 'rive'; press('engine', 'rive'); note('The Blender character did not load. It needs a browser with WebGL.'); }
+        return;
+      }
+      if (engine !== 'blender') return; // Rive or Back was pressed while it loaded
+      note();
+    }
+    const next = name === 'blender' ? blender : rive;
+    if (next === character) return note();
+    stopTour(); stopSpeech(); setMode('idle'); // the one that leaves comes to rest
+    $('mascot').hidden = name !== 'blender'; // before show(), which measures it
+    blender.show(name === 'blender');
+    $('stage').classList.toggle('blender', name === 'blender');
+    character = next; gestureButtons(); setMode('idle'); setMood(mood);
+  }
+
+  try { character = rive = await createCharacter($('character')); }
+  catch { $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
 
   $('start').onclick = startCall; $('start').disabled = false;
   $('end').onclick = endCall; $('mute').onclick = mute;
@@ -593,25 +628,25 @@
   hold.onkeydown = event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if (!event.repeat) holdStart(); } };
   hold.onkeyup = hold.onblur = holdEnd;
   hold.oncontextmenu = event => event.preventDefault(); // a long press on a phone
-  $('raise').onclick = raiseHand; $('free').onclick = handsFree;
+  $('raise').onclick = raiseHand;
   $('hush').onclick = $('character').onclick = interrupt;
   $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
   $('open-controls').onclick = () => { stopSpeech(); show('controls'); };
-  $('close-controls').onclick = () => { stopTour(); quiet(); note(); show('home'); invite(8); };
+  $('close-controls').onclick = () => { stopTour(); quiet(); useEngine('rive'); note(); show('home'); invite(8); };
 
   const quietly = choose => name => { stopSpeech(); choose(name); };
   addButtons('mode', MODES, quietly(setMode)); addButtons('mood', MOODS, setMood); addButtons('mouth', MOUTHS, quietly(setMouth));
-  addButtons('gesture', Object.fromEntries(character.gestures.map(name => [name, name[0].toUpperCase() + name.slice(1)])), character.gesture);
+  gestureButtons();
+  for (const b of $('engine').children) b.onclick = () => useEngine(b.dataset.name);
   $('show').onclick = () => { if (tourTimer) { stopTour(); setMode('idle'); setMood('happy'); } else { stopSpeech(); tour(); } };
   $('say').onsubmit = event => { event.preventDefault(); speak($('text').value); };
   $('stop').onclick = () => stopSpeech();
   $('text').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!speech) $('say').requestSubmit(); } };
   setMode('idle'); setMood('happy');
   const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
-  const missing = [status.demo && 'ElevenLabs', status.chat_demo && 'Groq'].filter(Boolean);
+  const missing = [status.demo && 'ElevenLabs', status.chat_demo && 'OpenAI'].filter(Boolean);
   if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
   if (!speech && !$('note').textContent) note();
   addEventListener('click', firstClick);
-  intro.ready(); await intro.done; // the short story comes first
   if (!inviting && !call) invite();
 })();
