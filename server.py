@@ -1,5 +1,7 @@
 """Milestone 3: a live call with the cartoon character. Needs only Python, no packages. Runs without keys too."""
 
+import base64
+import hmac
 import json
 import os
 import sys
@@ -19,13 +21,15 @@ MAX_SOUND = 2_000_000
 
 
 class Public:
-    """The rules when the app is on the internet: its address, and limits on spending. Anyone with the address can use it.
+    """The rules when the app is on the internet: its address, one shared password, and limits on spending.
     The counts are kept in memory, so a restart sets them back to zero."""
 
-    def __init__(self, domain, daily=500, per_minute=40, clock=time.time):
+    def __init__(self, domain, password, daily=500, per_minute=40, clock=time.time):
+        if len(password) < 12:
+            raise ValueError("Set APP_PASSWORD to 12 or more characters before putting the app online.")
         if daily < 1:
             raise ValueError("DAILY_LIMIT must be 1 or more.")
-        self.domain = domain.lower()
+        self.domain, self.password = domain.lower(), password.encode()
         self.daily, self.per_minute, self.clock = daily, per_minute, clock
         self.lock, self.counts = threading.Lock(), {}
 
@@ -35,7 +39,16 @@ class Public:
         values = read_env(path)
         get = lambda name, other="": os.getenv(name) or values.get(name) or other
         domain = get("APP_DOMAIN", os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("RAILWAY_PUBLIC_DOMAIN", ""))
-        return cls(domain, int(get("DAILY_LIMIT", "500"))) if domain else None
+        return cls(domain, get("APP_PASSWORD"), int(get("DAILY_LIMIT", "500"))) if domain else None
+
+    def knows(self, header):
+        """True if the browser sent the right password. Any user name will do."""
+        try:
+            kind, _, code = header.partition(" ")
+            password = base64.b64decode(code, validate=True).partition(b":")[2]
+        except ValueError:
+            return False
+        return kind.lower() == "basic" and hmac.compare_digest(password, self.password)
 
     def spend(self, path):
         """Counts one paid request. Gives the reason if there may be no more."""
@@ -76,15 +89,31 @@ class Handler(SimpleHTTPRequestHandler):
         self.voice, self.brain, self.ears = voice, brain, ears
         super().__init__(*args, **kwargs)
 
+    def locked(self):
+        """Asks for the password and gives True if the visitor has not sent it."""
+        if not self.public or self.public.knows(self.headers.get("Authorization", "")):
+            return False
+        self.close_connection = True
+        self.reply(401, {"error": "Reload the page and enter the password."}, {"WWW-Authenticate": 'Basic realm="Elvo", charset="UTF-8"'})
+        return True
+
+    def do_HEAD(self):
+        if not self.locked():
+            super().do_HEAD()
+
     def do_GET(self):
         if self.path == "/health":  # the host asks this to see that the app is running
             return self.reply(200, {"ok": True})
+        if self.locked():
+            return
         if self.path == "/api/status":
             self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS})
         else:
             super().do_GET()
 
     def do_POST(self):
+        if self.locked():
+            return
         routes = {
             "/api/speak": lambda data, keep: self.voice.speak(data["text"], keep),
             "/api/chat": lambda data: self.brain.reply(data["messages"], data.get("language")),
@@ -189,7 +218,7 @@ if __name__ == "__main__":
     with make_server(port, voice, brain, ears, public) as server:
         print("Demo mode: add your ElevenLabs key to .env for a real voice." if voice.demo else "ElevenLabs key found.")
         print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")
-        print(f"Online at https://{public.domain}, for anyone with the address." if public else f"Open http://localhost:{port} in your browser. Press Ctrl+C to stop.")
+        print(f"Online at https://{public.domain}, with a password." if public else f"Open http://localhost:{port} in your browser. Press Ctrl+C to stop.")
         try:
             server.serve_forever()
         except KeyboardInterrupt:

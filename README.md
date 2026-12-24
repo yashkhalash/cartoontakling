@@ -110,8 +110,8 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 
 1. Push the code to GitHub. `.env` stays on your computer.
 2. On render.com, make a **Web Service** from the repository. Language: Python 3. Build command: `python --version` (there is nothing to install). Start command: `python server.py`. Health check path: `/health`.
-3. Under **Environment Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
-4. Deploy, and open the `onrender.com` address.
+3. Under **Environment Variables**, add `APP_PASSWORD` (12 or more characters), `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
+4. Deploy, open the `onrender.com` address, leave the user name empty or type anything, and enter the password.
 
 ## Put it online with Railway
 
@@ -119,10 +119,8 @@ The app needs a server that is always running, so it fits Railway as it is. It d
 
 1. In this folder, run `npx @railway/cli login`, then `npx @railway/cli init` and `npx @railway/cli up`. This sends the code from your computer, without `.env`. The first start fails until step 3 is done.
 2. On railway.com, open the service, then **Settings > Networking > Generate Domain**.
-3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY`, `GROQ_API_KEY` and `OPENROUTER_API_KEY`. Deploy again.
-4. Open the address.
-
-There is no password: anyone with the address can use the app and spend your credits, up to the limits.
+3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `APP_PASSWORD` (12 or more characters). Deploy again.
+4. Open the address. Any user name works with your password.
 
 `DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
 
