@@ -533,13 +533,14 @@
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
     const mine = call = { connected: false, seconds: 0 };
+    stayAwake();
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
     $('clock').textContent = 'Calling'; $('tongue').hidden = true;
     tongue = { hi: 'Hindi', gu: 'Gujarati' }[navigator.language.slice(0, 2)] || ''; // the language of the hello
     setMode('idle'); setMood('happy'); startRinging();
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
-    mine.connected = true; stopRinging(); $('stage').classList.add('answered'); answerTone();
+    mine.connected = true; stopRinging(); $('stage').classList.add('answered'); answerTone(); navigator.vibrate?.(60);
     const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
     clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK)];
     const hello = HELLO[navigator.language.slice(0, 2)] || HELLO.en;
@@ -552,8 +553,21 @@
     if (call === mine) { listen(); if (finished) smile(); }
   }
 
+  // Keeps a phone's screen on during a call. The browser drops this when the page is hidden, so it is asked again.
+  let awake = null;
+  async function stayAwake() {
+    if (!call || awake || document.hidden || !navigator.wakeLock) return;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!call || awake) return lock.release();
+      awake = lock; lock.onrelease = () => { if (awake === lock) awake = null; };
+    } catch { /* low battery, or not allowed: the call goes on */ }
+  }
+  document.addEventListener('visibilitychange', stayAwake);
+
   function endCall() {
     const old = call; call = null;
+    awake?.release(); awake = null; navigator.vibrate?.(30);
     lowerHand(); quiet(); setMood('happy'); note();
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
@@ -615,6 +629,14 @@
     character = next; gestureButtons(); setMode('idle'); setMood(mood);
   }
 
+  if (self !== top) $('screens').hidden = true; // already inside screens.html
+
+  // Android and desktop Chrome or Edge offer to install the page as an app. On an iPhone it is Share, then Add to Home Screen.
+  let installer = null;
+  addEventListener('beforeinstallprompt', event => { event.preventDefault(); installer = event; $('install').hidden = false; });
+  addEventListener('appinstalled', () => { $('install').hidden = true; });
+  $('install').onclick = () => { installer?.prompt(); installer = null; $('install').hidden = true; };
+
   try { character = rive = await createCharacter($('character')); }
   catch { $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
 
@@ -631,7 +653,7 @@
   $('raise').onclick = raiseHand;
   $('hush').onclick = $('character').onclick = interrupt;
   $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
-  $('open-controls').onclick = () => { stopSpeech(); show('controls'); };
+  if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); }; // the link may be left out of the page
   $('close-controls').onclick = () => { stopTour(); quiet(); useEngine('rive'); note(); show('home'); invite(8); };
 
   const quietly = choose => name => { stopSpeech(); choose(name); };

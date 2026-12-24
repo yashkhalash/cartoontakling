@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elvo on other screens</title>
+<link rel="icon" href="icons/icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<style>
+/* The real page runs in an iframe of the device's size, so it uses the same layout as on that device. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{display:grid;grid-template-rows:auto minmax(0,1fr);background:radial-gradient(circle at 20% 10%,#ffeadf,#0000 50%),radial-gradient(circle at 85% 85%,#c9a8ff,#0000 55%),#e4d5fa;color:#2e2150;font:500 16px/1.4 Fredoka,system-ui,sans-serif}
+nav{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav>*{display:grid;place-items:center;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:#fffaf7d9;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+nav>:hover{background:#fff}
+nav [aria-pressed=true]{background:#6a4bc4;color:#fff}
+nav :disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #6a4bc4;outline-offset:2px}
+#space{position:relative;min-height:0}
+/* Sizes come from the script. The device is drawn in its real size and then made smaller to fit. */
+#device{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--fit,1))}
+#screen{position:relative;overflow:hidden;background:#ffeadf}
+iframe{display:block;width:100%;height:100%;border:0}
+#device{box-sizing:content-box;background:#17121f;box-shadow:0 0 0 2px #4b4358,0 40px 90px #2e215066}
+.phone{padding:12px;border-radius:60px}.phone #screen{border-radius:48px}
+.tablet{padding:24px;border-radius:44px}.tablet #screen{border-radius:22px}
+.laptop{padding:20px 20px 26px;border-radius:26px 26px 0 0}.laptop #screen{border-radius:8px}
+#base{display:none;position:absolute;left:-110px;right:-110px;top:100%;height:30px;border-radius:4px 4px 28px 28px;background:linear-gradient(#d9d6e0,#8f8a9b);box-shadow:0 30px 50px #2e215055}
+#base::before{content:"";position:absolute;left:50%;top:0;width:200px;height:12px;transform:translateX(-50%);border-radius:0 0 14px 14px;background:#7d788a}
+.laptop #base{display:block}
+/* The parts of a phone or tablet that lie over the page. Clicks go through them. */
+.over{position:absolute;pointer-events:none;color:#2e2150}
+#clock,#battery{display:none;top:15px;font-size:17px;font-weight:600}
+#clock{left:48px}#battery{right:36px;top:19px;width:28px;height:14px;padding:2px;border:1.5px solid;border-radius:5px}
+#battery::before{content:"";display:block;width:80%;height:100%;border-radius:2px;background:currentColor}
+#island,#line{display:none}
+.phone #island{display:block;left:50%;top:11px;width:118px;height:34px;transform:translateX(-50%);border-radius:99px;background:#000}
+.phone:not(.side) :is(#clock,#battery){display:block}
+.phone.side #island{left:11px;top:50%;width:34px;height:118px;transform:translateY(-50%)}
+:is(.phone,.tablet) #line{display:block;left:50%;bottom:8px;width:min(36%,240px);height:5px;transform:translateX(-50%);border-radius:9px;background:#2e2150b3}
+</style>
+</head>
+<body>
+<nav aria-label="Screen">
+  <button type="button" data-name="phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button>
+  <button type="button" data-name="tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
+  <button type="button" data-name="laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></button>
+  <button type="button" id="turn" aria-pressed="false" aria-label="Rotate" title="Rotate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.800L20 8.5M20 3.5v5h-5"/></svg></button>
+  <a href="./" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+</nav>
+<div id="space">
+  <div id="device">
+    <div id="screen">
+      <iframe id="page" src="./" title="Elvo" allow="microphone; autoplay; screen-wake-lock"></iframe>
+      <span class="over" id="clock" aria-hidden="true"></span><span class="over" id="battery"></span><span class="over" id="island"></span><span class="over" id="line"></span>
+    </div>
+    <div id="base"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  // Width and height upright, in CSS pixels, the frame around the screen, and the space the system keeps: top, right, bottom, left.
+  const DEVICES = {
+    phone: { size: [390, 844], edge: [24, 24], safe: [50, 0, 26, 0], side: [0, 50, 20, 50] },
+    tablet: { size: [820, 1180], edge: [48, 48], safe: [0, 0, 20, 0], side: [0, 0, 20, 0] },
+    laptop: { size: [1440, 900], edge: [260, 76], safe: [0, 0, 0, 0] }, // the edge includes the keyboard part
+  };
+  let name = 'phone', side = false;
+
+  function safeAreas() {
+    const root = $('page').contentDocument?.documentElement, device = DEVICES[name];
+    if (!root) return;
+    ['top', 'right', 'bottom', 'left'].forEach((edge, i) => root.style.setProperty(`--${edge}`, `${(side ? device.side : device.safe)[i]}px`));
+  }
+  function fit() {
+    const { size, edge } = DEVICES[name], [width, height] = side ? [size[1], size[0]] : size, room = $('space');
+    $('screen').style.width = `${width}px`; $('screen').style.height = `${height}px`;
+    const scale = Math.min(1, (room.clientWidth - 24) / (width + edge[0]), (room.clientHeight - 24) / (height + edge[1]));
+    $('device').style.setProperty('--fit', scale);
+    $('device').style.marginTop = name === 'laptop' ? `${-15 * scale}px` : 0; // the keyboard part hangs below
+  }
+  // The page is not loaded again, so a call goes on while the screen changes.
+  function show() {
+    if (name === 'laptop') side = false;
+    $('device').className = `${name}${side ? ' side' : ''}`;
+    for (const b of document.querySelectorAll('[data-name]')) b.setAttribute('aria-pressed', String(b.dataset.name === name));
+    $('turn').setAttribute('aria-pressed', String(side)); $('turn').disabled = name === 'laptop';
+    fit(); safeAreas();
+  }
+  function choose() { const wanted = location.hash.slice(1); if (Object.hasOwn(DEVICES, wanted)) name = wanted; show(); }
+  function tellTime() { $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: false }); }
+
+  for (const b of document.querySelectorAll('[data-name]')) b.onclick = () => { history.replaceState(null, '', `#${b.dataset.name}`); choose(); };
+  $('turn').onclick = () => { side = !side; show(); };
+  $('page').onload = safeAreas;
+  addEventListener('resize', fit); addEventListener('hashchange', choose);
+  tellTime(); setInterval(tellTime, 10000); choose();
+})();
+</script>
+</body>
+</html>
