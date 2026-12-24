@@ -1,4 +1,4 @@
-"""The character's chat replies: written and safety-checked by Groq, else Gemini, else OpenRouter. Fixed lines without a key."""
+"""The character's chat replies: written and safety-checked by OpenAI, else Groq, else Gemini, else OpenRouter. Fixed lines without a key."""
 
 import json
 import os
@@ -25,6 +25,11 @@ class Service:
 
 
 SERVICES = [  # tried in this order
+    # "store": False keeps the chats out of the OpenAI account's own logs.
+    Service("OpenAI", "OPENAI_API_KEY", "https://api.openai.com/v1/chat/completions", {
+        "write": {"model": "gpt-6-luna", "reasoning_effort": "low", "max_completion_tokens": 1200, "store": False},
+        "check": {"model": "gpt-6-luna", "reasoning_effort": "low", "max_completion_tokens": 800, "store": False, **JSON_ONLY},
+    }),
     Service("Groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", {
         "write": {"model": "openai/gpt-oss-120b", "reasoning_effort": "medium", "include_reasoning": False, "max_completion_tokens": 1200},
         "check": {"model": "openai/gpt-oss-20b", "reasoning_effort": "low", "include_reasoning": False, "max_completion_tokens": 500, **JSON_ONLY},
@@ -154,8 +159,9 @@ class Brain:
     def names(self):
         return [service.name for service, _ in self.services]
 
-    def reply(self, messages):
+    def reply(self, messages, heard=""):
         """messages is [{"role": "user" or "assistant", "text": ...}, ...], ending with the child's message.
+        heard is the name of the language the child spoke, when it is known from the sound.
         Gives {"text", "mood"}."""
         try:
             chat = [(m["role"], " ".join(m["text"].split())) for m in messages[-MAX_MESSAGES:]]
@@ -168,11 +174,15 @@ class Brain:
             raise VoiceError("Say or type something first.", 400)
         if any(len(text) > MAX_LETTERS for _, text in chat):
             raise VoiceError(f"That is too long. Use {MAX_LETTERS} characters or fewer.", 400)
-        language = detect_language(question)
+        heard = heard if isinstance(heard, str) and re.fullmatch(r"[A-Za-z]{2,20}", heard) else ""
+        language = detect_language(question) or {"Hindi": "hi", "Gujarati": "gu"}.get(heard)
         if self.demo:
             return {"text": DEMO[language], "mood": "happy"}
 
         ask = [{"role": "system", "content": RULES}] + [{"role": role, "content": text} for role, text in chat]
+        if heard:
+            ask.insert(-1, {"role": "system", "content": f"The child's next message was spoken in {heard}. Answer in {heard}, in its own script, unless the child asks for another language. "
+                            "A computer wrote down the words, so some may be wrong: answer what the child most likely meant, and if it makes no sense, kindly ask them to say it again."})
         for _ in range(2):
             written = self._ask("write", ask)
             answer = clean(written)

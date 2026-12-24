@@ -1,17 +1,35 @@
-"""Turns the child's recorded speech into text with Groq. The language is detected from the sound."""
+"""Turns the child's recorded speech into text, and detects the language from the sound: ElevenLabs Scribe, else Whisper on Groq."""
 
 import json
 import re
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from brain import SERVICES, explain
+from brain import SERVICES, explain, scripts
 from voice import MAX_LETTERS, VoiceError, open_url
+from voice import explain as explain_elevenlabs
 
-GROQ = SERVICES[0]
+GROQ = next(service for service in SERVICES if service.name == "Groq")
 API = "https://api.groq.com/openai/v1/audio/transcriptions"
-MODEL = "whisper-large-v3-turbo"  # told Gujarati from Hindi in our test, which whisper-large-v3 did not
+MODEL = "whisper-large-v3-turbo"  # only the backup: in our test it often took short Hindi and Gujarati for other languages
+SCRIBE_API = "https://api.elevenlabs.io/v1/speech-to-text"
+SCRIBE = "scribe_v2"
+LANGUAGES = {
+    "eng": "English", "hin": "Hindi", "guj": "Gujarati", "mar": "Marathi", "ben": "Bengali", "pan": "Punjabi", "tam": "Tamil", "tel": "Telugu",
+    "kan": "Kannada", "mal": "Malayalam", "urd": "Urdu", "ori": "Odia", "asm": "Assamese", "nep": "Nepali", "snd": "Sindhi", "spa": "Spanish",
+    "fra": "French", "deu": "German", "ita": "Italian", "por": "Portuguese", "nld": "Dutch", "rus": "Russian", "ukr": "Ukrainian", "pol": "Polish",
+    "tur": "Turkish", "ara": "Arabic", "fas": "Persian", "heb": "Hebrew", "ell": "Greek", "ron": "Romanian", "ces": "Czech", "hun": "Hungarian",
+    "swe": "Swedish", "dan": "Danish", "nor": "Norwegian", "fin": "Finnish", "jpn": "Japanese", "kor": "Korean", "cmn": "Chinese", "zho": "Chinese",
+    "yue": "Cantonese", "vie": "Vietnamese", "tha": "Thai", "ind": "Indonesian", "msa": "Malay", "fil": "Filipino", "swa": "Swahili",
+}
+# Short Hindi and Gujarati are easily taken for another language. When the first answer is in doubt, both are tried,
+# and the one that fits the sound best wins. The scores are average log probabilities: 0 is certain.
+TRY = {"hi": ("Hindi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI")}  # name and script
+SURE = -0.15  # a first answer below this is in doubt
+SAME = 0.2  # a doubtful answer in the language the child spoke before gets this much extra
 KINDS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3"}
 
 
@@ -37,15 +55,76 @@ def is_speech(part):
 
 
 class Ears:
-    def __init__(self, key="", send=open_url):
-        self.key, self.send = key, send
+    def __init__(self, key="", send=open_url, scribe_key="", clock=time.monotonic):
+        self.key, self.send, self.scribe_key, self.clock = key, send, scribe_key, clock
+        self.resting = 0  # when to try Scribe again after a failure
 
-    def hear(self, sound, kind):
-        """Gives {"text", "language"}. The text is empty when nobody spoke."""
+    def hear(self, sound, kind, before=""):
+        """Gives {"text", "language"}. The text is empty when nobody spoke. before is the language the child spoke last."""
         if kind not in KINDS or not sound:
             raise VoiceError("The recording could not be read. Type instead.", 400)
-        if not self.key:
-            raise VoiceError("I cannot hear yet. Add your Groq key, or type instead.", 400)
+        if not (self.key or self.scribe_key):
+            raise VoiceError("I cannot hear yet. Add your ElevenLabs or Groq key, or type instead.", 400)
+        if self.scribe_key and (not self.key or self.clock() >= self.resting):
+            try:
+                return self._scribe(sound, kind, before)
+            except VoiceError as error:
+                if not self.key:
+                    raise
+                self.resting = self.clock() + 60
+                print(f"ElevenLabs could not listen, so Groq does: {error}")
+        return self._whisper(sound, kind)
+
+    # ---- ElevenLabs Scribe
+
+    def _scribe(self, sound, kind, before):
+        first = self._ask_scribe(sound, kind)
+        text, language, score, share = first
+        if text and (score < SURE or share < 0.9 and language != "English"):
+            with ThreadPoolExecutor(len(TRY)) as pool:
+                others = list(pool.map(lambda code: self._try(sound, kind, code), TRY))
+            # An answer in another script than the one asked for did not fit. English words in it are normal.
+            choices = [first] + [(other[0], name, *other[2:]) for (name, script), other in zip(TRY.values(), others) if other and scripts(other[0]) == {script}]
+            text, language, *_ = max(choices, key=lambda choice: choice[2] + (SAME if choice[1] == before else 0))
+        if INVENTED.search(text):
+            text = ""
+        return {"text": text[:MAX_LETTERS], "language": language if text else ""}
+
+    def _try(self, sound, kind, code):
+        try:
+            return self._ask_scribe(sound, kind, code)
+        except VoiceError:
+            return None  # the first answer is still there
+
+    def _ask_scribe(self, sound, kind, code=None):
+        """Gives the text, the language, how well the words fit the sound, and how sure the language is."""
+        fields = {"model_id": SCRIBE, "tag_audio_events": "false"} | ({"language_code": code} if code else {})
+        body, content_type = form(fields, f"speech.{KINDS[kind]}", sound, kind)
+        try:
+            with self.send(Request(SCRIBE_API, body, {"Content-Type": content_type, "xi-api-key": self.scribe_key}), timeout=20) as reply:
+                heard = json.load(reply)
+            scores = [word.get("logprob", 0) for word in heard.get("words") or [] if word.get("type") == "word"]
+            return (" ".join(heard["text"].split()), LANGUAGES.get(heard.get("language_code"), ""),
+                    sum(scores) / len(scores) if scores else 0, heard.get("language_probability") or 0)
+        except HTTPError as error:
+            with error:
+                if error.code in (400, 422):
+                    return "", "", 0, 0  # too short or not a sound
+                try:
+                    detail = json.load(error)
+                except (OSError, ValueError):
+                    detail = None
+            raise explain_elevenlabs(error.code, detail) from None
+        except TimeoutError:
+            raise VoiceError("ElevenLabs took too long to listen. Try again.") from None
+        except OSError:
+            raise VoiceError("Cannot reach ElevenLabs. Check your internet connection.") from None
+        except Exception:
+            raise VoiceError("ElevenLabs sent an answer this app cannot read. Try again.") from None
+
+    # ---- Whisper on Groq
+
+    def _whisper(self, sound, kind):
         body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"}, f"speech.{KINDS[kind]}", sound, kind)
         try:
             request = Request(API, body, {

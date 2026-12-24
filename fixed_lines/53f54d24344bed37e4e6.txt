@@ -1,0 +1,12 @@
+0.0 ee
+0.2 ll
+0.36 fv
+0.44 oh
+0.68 closed
+0.9 fv
+0.94 ee
+1.12 kk
+1.16 aa
+1.2 ee
+1.44 closed
+1.6 closed

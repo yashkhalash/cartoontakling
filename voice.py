@@ -1,6 +1,7 @@
 """The character's voice: ElevenLabs speech with mouth shapes, or a silent demo when there is no key."""
 
 import base64
+import hashlib
 import io
 import json
 import os
@@ -21,6 +22,8 @@ MODEL = "eleven_v3_conversational"
 BACKUP_MODEL = "eleven_flash_v2_5"  # used when MODEL is refused or gives no letter timing
 DEFAULT_VOICE = "g7LVvkPWALzPxOQbF6OE"  # "Jade - Upbeat and Natural", an ElevenLabs voice for paid plans
 MAX_LETTERS = 300
+FIXED = ROOT / "fixed_lines"  # the sound of the lines that never change
+MAX_KEPT = 100  # fixed lines kept, about 0.3 MB each
 SOUND = "pcm_24000"  # raw sound, so each piece can be played as soon as it arrives
 
 
@@ -253,23 +256,63 @@ def add_timing(timing, more):
 
 
 class Voice:
-    def __init__(self, key="", voice_id="", send=open_url):
+    def __init__(self, key="", voice_id="", send=open_url, folder=None):
         self.key, self.voice_id = key, voice_id or DEFAULT_VOICE
         self.send = send
         self.model = MODEL
+        self.folder = folder  # where fixed lines are saved. None: only in memory
+        self.kept = {}  # the fixed lines used since the start
 
     @classmethod
     def from_env(cls, path=ROOT / ".env"):
         values = read_env(path)
         get = lambda name: os.getenv(name) or values.get(name, "")
-        return cls(get("ELEVENLABS_API_KEY"), get("ELEVENLABS_VOICE_ID"))
+        return cls(get("ELEVENLABS_API_KEY"), get("ELEVENLABS_VOICE_ID"), folder=FIXED)
 
     @property
     def demo(self):
         return not self.key
 
-    def speak(self, text):
-        """Gives the speech in pieces, as they arrive: {"audio", "format", "mouths"}. mouths covers all the speech so far."""
+    def has(self, text):
+        """True if this line is kept, so saying it costs nothing."""
+        return self._kept(" ".join(text.split())) is not None
+
+    def _file(self, text):
+        """The sound file of a fixed line. Another voice or other words give another name."""
+        return self.folder / (hashlib.sha256(f"{self.voice_id}\n{text}".encode()).hexdigest()[:20] + ".wav")
+
+    def _kept(self, text):
+        """The pieces of a fixed line from memory or its files, or None."""
+        if text not in self.kept and self.folder:
+            try:
+                path = self._file(text)
+                mouths = [line.split() for line in path.with_suffix(".txt").read_text("utf-8").splitlines()]
+                with wave.open(io.BytesIO(path.read_bytes())) as file:
+                    sound = file.readframes(file.getnframes())
+                self.kept[text] = [{"audio": base64.b64encode(sound).decode(), "format": SOUND, "mouths": [[float(at), shape] for at, shape in mouths]}]
+            except (OSError, ValueError, EOFError, wave.Error):
+                pass  # not saved yet, or damaged: it is bought again
+        return self.kept.get(text)
+
+    def _keep(self, text, pieces):
+        self.kept[text] = pieces
+        if not self.folder:
+            return
+        sound = io.BytesIO()
+        with wave.open(sound, "wb") as file:
+            file.setnchannels(1); file.setsampwidth(2); file.setframerate(24000)
+            file.writeframes(b"".join(base64.b64decode(part["audio"]) for part in pieces))
+        try:
+            self.folder.mkdir(exist_ok=True)
+            path = self._file(text)
+            path.with_suffix(".txt").write_text("".join(f"{at} {shape}\n" for at, shape in pieces[-1]["mouths"]), "utf-8")
+            path.write_bytes(sound.getvalue())
+        except OSError as error:  # a host may not allow writing: then only the memory is used
+            print(f"A fixed line could not be saved: {error}")
+
+    def speak(self, text, keep=False):
+        """Gives the speech in pieces, as they arrive: {"audio", "format", "mouths"}. mouths covers all the speech so far.
+        keep is for the fixed lines of the page: ElevenLabs makes them once, then they come from their files."""
         text = " ".join(text.split())
         if not any(c.isalnum() for c in text):
             raise VoiceError("Type something for the character to say.", 400)
@@ -277,8 +320,16 @@ class Voice:
             raise VoiceError(f"That is too long. Use {MAX_LETTERS} characters or fewer.", 400)
         if self.demo:
             yield piece(demo_speech(text))
+        elif keep and (saved := self._kept(text)) is not None:
+            yield from saved
         else:
-            yield from map(piece, self._new(text))
+            pieces = []
+            for part in map(piece, self._new(text)):
+                if keep:
+                    pieces.append(part)
+                yield part
+            if keep and len(self.kept) < MAX_KEPT:  # only a whole line is kept
+                self._keep(text, pieces)
 
     def _new(self, text):
         language = detect_language(text)
