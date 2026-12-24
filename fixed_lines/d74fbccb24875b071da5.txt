@@ -1,0 +1,12 @@
+0.0 closed
+0.04 aa
+0.08 ll
+0.24 oh
+0.32 closed
+0.587 ll
+0.72 oh
+0.8 closed
+1.067 ll
+1.24 oh
+1.36 closed
+1.76 closed

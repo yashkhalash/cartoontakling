@@ -74,6 +74,7 @@ class Handler(SimpleHTTPRequestHandler):
         ".js": "text/javascript",
         ".wasm": "application/wasm",
         ".riv": "application/octet-stream",
+        ".glb": "model/gltf-binary",
     }
 
     def __init__(self, *args, voice, brain, ears, public=None, **kwargs):
@@ -107,8 +108,8 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         routes = {
-            "/api/speak": lambda data: self.voice.speak(data["text"]),
-            "/api/chat": lambda data: self.brain.reply(data["messages"]),
+            "/api/speak": lambda data: self.voice.speak(data["text"], data.get("keep") is True),
+            "/api/chat": lambda data: self.brain.reply(data["messages"], data.get("language")),
         }
         listening = self.path == "/api/listen"
         if self.path not in routes and not listening:
@@ -126,23 +127,25 @@ class Handler(SimpleHTTPRequestHandler):
             if listening:
                 if problem := self.over_limit():
                     return self.reply(429, {"error": problem})
-                return self.answer(lambda: self.ears.hear(data, self.headers.get_content_type()))
+                return self.answer(lambda: self.ears.hear(data, self.headers.get_content_type(), self.headers.get("X-Language", "")))
             data = json.loads(data)
             name, kind = ("text", str) if self.path == "/api/speak" else ("messages", list)
             if not isinstance(data[name], kind):
                 raise TypeError
         except (ValueError, KeyError, TypeError):
             return self.reply(400, {"error": "The text could not be read."})
-        if problem := self.over_limit():
-            return self.reply(429, {"error": problem})
+        keep = self.path == "/api/speak" and data.get("keep") is True
+        if not (keep and self.voice.has(data["text"])):  # a kept line costs nothing
+            if problem := self.over_limit():
+                return self.reply(429, {"error": problem})
         if self.path == "/api/speak":
-            return self.stream(routes[self.path](data))
+            return self.stream(routes[self.path](data), keep)
         self.answer(lambda: routes[self.path](data))
 
     def over_limit(self):
         return self.public and self.public.spend(self.path)
 
-    def stream(self, pieces):
+    def stream(self, pieces, keep=False):
         """Sends each piece of speech as one line of JSON, as soon as it is ready."""
         try:
             first = next(pieces)
@@ -164,7 +167,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self.log_message("%s", error)
                 send({"error": str(error)})
         except ConnectionError:
-            pass  # the child interrupted, so the rest is not needed
+            if keep:  # the child skipped it, but the line is paid for: get the rest for next time
+                try:
+                    for _ in pieces:
+                        pass
+                except VoiceError as error:
+                    self.log_message("%s", error)
 
     def answer(self, work):
         try:
@@ -199,7 +207,7 @@ if __name__ == "__main__":
     except ValueError as error:
         sys.exit(f"Not started. {error}")
     voice, brain = Voice.from_env(), Brain.from_env()
-    ears = Ears(next((key for service, key in brain.services if service is GROQ), ""))
+    ears = Ears(next((key for service, key in brain.services if service is GROQ), ""), scribe_key=voice.key)
     with make_server(port, voice, brain, ears, public) as server:
         print("Demo mode: add your ElevenLabs key to .env for a real voice." if voice.demo else "ElevenLabs key found.")
         print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")

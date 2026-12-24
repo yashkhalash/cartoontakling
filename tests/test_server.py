@@ -24,6 +24,7 @@ class ServerTest(unittest.TestCase):
         for path, kind in {
             "/": "text/html", "/app.js": "text/javascript", "/character.js": "text/javascript",
             "/rive/rive.js": "text/javascript", "/rive/rive.wasm": "application/wasm", "/character.riv": "application/octet-stream",
+            "/blender/character3d.js": "text/javascript", "/blender/mascot.glb": "model/gltf-binary",
         }.items():
             with self.subTest(path), urlopen(self.address + path) as reply:
                 self.assertEqual(reply.headers.get_content_type(), kind)

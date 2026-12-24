@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from server import make_server
+from server import Handler, make_server
 from voice import BACKUP_MODEL, DEFAULT_VOICE, MODEL, Voice, VoiceError, detect_language, fastest_connection, mouth_shapes, open_url, read_env
 
 KEY = "secret-test-key"
@@ -164,6 +164,40 @@ class SpeakTest(VoiceCase):
             write.assert_not_called()
         self.assertEqual(len(self.fake.requests), 2)
 
+    def test_a_fixed_line_is_bought_once(self):
+        voice = self.voice()
+        with patch.object(Path, "write_text") as text, patch.object(Path, "mkdir") as folder, patch("builtins.open") as file:
+            first = list(voice.speak("Hello", keep=True))
+            self.assertEqual(list(voice.speak(" Hello ", keep=True)), first)
+        for write in (text, folder, file):
+            write.assert_not_called()
+        self.assertEqual(len(self.fake.requests), 1)
+        self.assertFalse(voice.has("Bye"))
+
+    def test_fixed_lines_are_saved_as_files(self):
+        folder = self.folder / "fixed"
+        first = self.voice(); first.folder = folder
+        [bought] = list(first.speak("Hello", keep=True))
+        say(first, "A chat reply")
+        self.assertEqual(sorted(path.suffix for path in folder.iterdir()), [".txt", ".wav"])
+        after = self.voice(); after.folder = folder  # as after a restart
+        self.assertTrue(after.has("Hello"))
+        self.assertEqual(list(after.speak("Hello", keep=True)), [bought])
+        self.assertEqual(self.fake.requests, [])
+        other = self.voice(voice_id="other"); other.folder = folder
+        self.assertFalse(other.has("Hello"))
+        next(folder.glob("*.wav")).write_bytes(b"damaged")
+        again = self.voice(); again.folder = folder
+        self.assertFalse(again.has("Hello"))
+
+    def test_a_failed_or_partial_line_is_not_kept(self):
+        voice = self.voice((429, {"code": "rate_limit_exceeded"}))
+        with self.assertRaises(VoiceError):
+            list(voice.speak("Hello", keep=True))
+        half = voice.speak("Hello", keep=True)
+        next(half); half.close()
+        self.assertFalse(voice.has("Hello"))
+
     def test_works_again_after_an_error(self):
         voice = self.voice((429, {"code": "rate_limit_exceeded"}))
         with self.assertRaises(VoiceError):
@@ -296,6 +330,20 @@ class ApiTest(VoiceCase):
         self.start(self.voice())
         status, reply = self.post(json.dumps({"text": "કેમ છો"}).encode())
         self.assertEqual((status, sorted(reply)), (200, ["audio", "format", "mouths"]))
+
+    def test_fixed_lines_over_the_api(self):
+        self.start(self.voice())
+        for data in ({"text": "Hi", "keep": True}, {"text": "Hi", "keep": True}, {"text": "Bye"}, {"text": "Bye"}):
+            self.assertEqual(self.post(json.dumps(data).encode())[0], 200)
+        self.assertEqual([self.fake.body(i)["text"] for i in range(len(self.fake.requests))], ["Hi", "Bye", "Bye"])
+
+    def test_a_skipped_fixed_line_is_still_kept(self):
+        voice = self.voice()
+        handler = Handler.__new__(Handler)
+        handler.wfile = MagicMock(); handler.wfile.write.side_effect = BrokenPipeError
+        handler.send_response = handler.send_header = handler.end_headers = MagicMock()
+        handler.stream(voice.speak("Hi", keep=True), True)
+        self.assertTrue(voice.has("Hi"))
 
     def test_error_reaches_the_page(self):
         self.start(self.voice((401, {"code": "invalid_api_key"})))
