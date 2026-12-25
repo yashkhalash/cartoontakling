@@ -1,0 +1,404 @@
+{
+ "fps": 30,
+ "clips": {
+  "Blink": {
+   "loop": false,
+   "seconds": 0.4,
+   "markers": {
+    "open": 0.0,
+    "closed": 0.133,
+    "open_again": 0.4
+   }
+  },
+  "Celebrate": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "ready": 0.0,
+    "crouch": 0.267,
+    "jump_1_top": 0.533,
+    "land_1": 0.833,
+    "jump_2_top": 1.133,
+    "land_2": 1.433,
+    "cheer": 1.7,
+    "end": 2.967
+   }
+  },
+  "Clap": {
+   "loop": true,
+   "seconds": 2.0,
+   "markers": {
+    "open": 0.0,
+    "clap_1": 0.167,
+    "clap_2": 0.5,
+    "clap_3": 0.833,
+    "clap_4": 1.167,
+    "clap_5": 1.5,
+    "clap_6": 1.833,
+    "loop_end": 2.0
+   }
+  },
+  "Comfort": {
+   "loop": false,
+   "seconds": 4.133,
+   "markers": {
+    "start": 0.0,
+    "arms_open": 0.767,
+    "kind_nod": 1.5,
+    "slow_blink": 1.767,
+    "hold_end": 3.233,
+    "end": 4.133
+   }
+  },
+  "Confused": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "neutral": 0.0,
+    "shrug": 0.5,
+    "blink": 1.367,
+    "tilt_other_side": 1.7,
+    "hold_end": 2.3,
+    "end": 2.967
+   }
+  },
+  "Count_123": {
+   "loop": false,
+   "seconds": 4.967,
+   "markers": {
+    "hand_up": 0.567,
+    "one": 1.033,
+    "two": 2.1,
+    "three": 3.167,
+    "end": 4.967
+   }
+  },
+  "Curious": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "start": 0.0,
+    "lean_in": 0.5,
+    "look_across": 0.967,
+    "interest": 1.567,
+    "end": 2.967
+   }
+  },
+  "Dance": {
+   "loop": true,
+   "seconds": 2.133,
+   "markers": {
+    "left_1": 0.0,
+    "right_1": 0.533,
+    "left_2": 1.067,
+    "right_2": 1.6,
+    "loop_end": 2.133
+   }
+  },
+  "Finger_Wiggle": {
+   "loop": true,
+   "seconds": 2.4,
+   "markers": {
+    "wiggle_start": 0.0,
+    "wave_2": 0.8,
+    "wave_3": 1.6,
+    "loop_end": 2.4
+   }
+  },
+  "Good_Job": {
+   "loop": false,
+   "seconds": 2.633,
+   "markers": {
+    "start": 0.0,
+    "thumb_up": 0.433,
+    "grin": 1.033,
+    "hold_end": 1.967,
+    "end": 2.633
+   }
+  },
+  "Happy": {
+   "loop": true,
+   "seconds": 2.0,
+   "markers": {
+    "bounce_1": 0.0,
+    "bounce_2": 0.5,
+    "bounce_3": 1.0,
+    "bounce_4": 1.5,
+    "loop_end": 2.0
+   }
+  },
+  "Idea": {
+   "loop": false,
+   "seconds": 2.8,
+   "markers": {
+    "start": 0.0,
+    "idea": 0.567,
+    "blink": 0.967,
+    "hold_end": 2.033,
+    "end": 2.8
+   }
+  },
+  "Idle": {
+   "loop": true,
+   "seconds": 4.0,
+   "markers": {
+    "idle_start": 0.0,
+    "blink_1": 0.767,
+    "breath_mid": 2.0,
+    "blink_2": 2.767,
+    "loop_end": 4.0
+   }
+  },
+  "Laugh": {
+   "loop": false,
+   "seconds": 2.3,
+   "markers": {
+    "start": 0.0,
+    "laugh_on": 0.3,
+    "laugh_off": 1.8,
+    "end": 2.3
+   }
+  },
+  "Listen": {
+   "loop": true,
+   "seconds": 4.0,
+   "markers": {
+    "listen_start": 0.0,
+    "nod_1": 1.0,
+    "nod_2": 2.0,
+    "lean_in": 3.3,
+    "loop_end": 4.0
+   }
+  },
+  "Nod_Yes": {
+   "loop": false,
+   "seconds": 1.633,
+   "markers": {
+    "start": 0.0,
+    "nod_1": 0.467,
+    "nod_2": 0.933,
+    "end": 1.633
+   }
+  },
+  "Present": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "start": 0.0,
+    "show_content": 0.633,
+    "look_at_child": 1.3,
+    "arm_down": 2.367,
+    "end": 2.967
+   }
+  },
+  "Proud": {
+   "loop": false,
+   "seconds": 3.133,
+   "markers": {
+    "start": 0.0,
+    "hand_on_chest": 0.633,
+    "eyes_smile": 1.033,
+    "hold_end": 2.367,
+    "end": 3.133
+   }
+  },
+  "Sad": {
+   "loop": false,
+   "seconds": 3.3,
+   "markers": {
+    "neutral": 0.0,
+    "sad_pose": 0.633,
+    "slow_blink": 1.133,
+    "sigh": 1.467,
+    "recover": 2.633,
+    "end": 3.3
+   }
+  },
+  "Shake_No": {
+   "loop": false,
+   "seconds": 1.833,
+   "markers": {
+    "start": 0.0,
+    "turn_1": 0.267,
+    "turn_2": 0.6,
+    "turn_3": 0.933,
+    "end": 1.833
+   }
+  },
+  "Shy": {
+   "loop": false,
+   "seconds": 3.633,
+   "markers": {
+    "start": 0.0,
+    "shy_on": 0.7,
+    "peek_up": 1.5,
+    "sway": 2.033,
+    "hold_end": 2.767,
+    "end": 3.633
+   }
+  },
+  "Sleepy": {
+   "loop": true,
+   "seconds": 4.0,
+   "markers": {
+    "inhale": 0.0,
+    "exhale": 1.3,
+    "loop_end": 4.0
+   }
+  },
+  "Smile": {
+   "loop": false,
+   "seconds": 1.967,
+   "markers": {
+    "neutral": 0.0,
+    "smile_on": 0.367,
+    "eyes_smile": 0.7,
+    "hold_end": 1.433,
+    "neutral_end": 1.967
+   }
+  },
+  "Surprised": {
+   "loop": false,
+   "seconds": 2.3,
+   "markers": {
+    "neutral": 0.0,
+    "anticipation": 0.133,
+    "surprise_hit": 0.367,
+    "blink": 1.133,
+    "hold_end": 1.5,
+    "end": 2.3
+   }
+  },
+  "Talk": {
+   "loop": true,
+   "seconds": 4.0,
+   "markers": {
+    "talk_start": 0.0,
+    "gesture_left": 0.667,
+    "gesture_right": 2.0,
+    "gesture_both": 2.667,
+    "loop_end": 4.0
+   }
+  },
+  "Talk_Excited": {
+   "loop": true,
+   "seconds": 3.0,
+   "markers": {
+    "talk_start": 0.0,
+    "arms_up_1": 0.367,
+    "arms_up_2": 1.1,
+    "point_up": 1.9,
+    "loop_end": 3.0
+   }
+  },
+  "Thank_You": {
+   "loop": false,
+   "seconds": 3.3,
+   "markers": {
+    "start": 0.0,
+    "hands_to_heart": 0.633,
+    "bow": 1.233,
+    "rise": 2.167,
+    "end": 3.3
+   }
+  },
+  "Think": {
+   "loop": true,
+   "seconds": 4.0,
+   "markers": {
+    "think_start": 0.0,
+    "finger_tap": 0.333,
+    "blink_and_shift": 1.5,
+    "look_other_side": 2.0,
+    "loop_end": 4.0
+   }
+  },
+  "Try_Again": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "start": 0.0,
+    "kind_look": 0.5,
+    "fist_up": 1.167,
+    "fist_pump": 1.433,
+    "hold_end": 2.3,
+    "end": 2.967
+   }
+  },
+  "Upset": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "start": 0.0,
+    "frown": 0.433,
+    "small_no": 0.767,
+    "hold_end": 2.167,
+    "end": 2.967
+   }
+  },
+  "Walk": {
+   "loop": true,
+   "seconds": 1.067,
+   "markers": {
+    "left_contact": 0.0,
+    "pass_1": 0.267,
+    "right_contact": 0.533,
+    "pass_2": 0.8,
+    "loop_end": 1.067
+   }
+  },
+  "Wave": {
+   "loop": false,
+   "seconds": 2.967,
+   "markers": {
+    "wave_start": 0.0,
+    "hand_up": 0.5,
+    "swing_1": 0.767,
+    "swing_2_grin": 1.3,
+    "swing_3": 1.833,
+    "hand_down": 2.367,
+    "wave_end": 2.967
+   }
+  },
+  "Welcome": {
+   "loop": false,
+   "seconds": 3.3,
+   "markers": {
+    "welcome_start": 0.0,
+    "pose_on": 0.867,
+    "blink": 1.4,
+    "hold_end": 2.633,
+    "end": 3.3
+   }
+  },
+  "Worried": {
+   "loop": false,
+   "seconds": 3.633,
+   "markers": {
+    "start": 0.0,
+    "worry_on": 0.633,
+    "fidget": 1.1,
+    "look_aside": 1.7,
+    "recover": 2.833,
+    "end": 3.633
+   }
+  }
+ },
+ "mouthShapes": [
+  "viseme_sil",
+  "viseme_PP",
+  "viseme_FF",
+  "viseme_TH",
+  "viseme_DD",
+  "viseme_kk",
+  "viseme_CH",
+  "viseme_SS",
+  "viseme_nn",
+  "viseme_RR",
+  "viseme_aa",
+  "viseme_E",
+  "viseme_ih",
+  "viseme_oh",
+  "viseme_ou"
+ ]
+}
