@@ -1,128 +1,173 @@
 // The 3D character made in Blender, played by three.js. It has the same functions as the Rive one in character.js,
-// so app.js can use either. mascot.js and mascot.glb are unchanged copies from Blender_Mascot_Package/app.
+// so app.js can use either. mascot.js, mascot.glb and mascot_clips.json are unchanged copies from "Final Blender Mascot".
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Mascot } from './mascot.js';
+import { Mascot, EMOTIONS } from './mascot.js';
 
 const MODES = { idle: 'Idle', listening: 'Listen', thinking: 'Think', talking: 'Talk' };
-// The app's mouth shapes, as the model's. "closed" is both the letters b, m, p and a pause: see mouthShape.
+const LEVELS = { happy: 0.6, excited: 0.85, caring: 0.85, surprised: 0.8 }; // how strong each mood shows on the face
+// The app's mouth shapes, as the model's. "closed" is both the letters b, m, p and a pause: see visemeOf.
 const MOUTHS = { aa: 'aa', ah: 'E', ee: 'ih', oh: 'oh', oo: 'ou', fv: 'FF', ll: 'nn', ss: 'SS', rr: 'RR', kk: 'kk' };
-const FACES = { // added to the resting, listening, thinking and talking moves. The strengths are like those in the clips
-  happy: {},
-  excited: { eyes_happy: 1, mouth_grin: 1 },
-  caring: { eyes_sad: 0.35, mouth_smile: 0.7 },
-  surprised: { eyes_wide: 1, mouth_round: 1, mouth_open: 0.65 },
-};
-const SHAPES = [...new Set(Object.values(FACES).flatMap(Object.keys))];
-// The clip for each gesture name of the Rive character. Small hand beats are already part of Talk.
-const CLIPS = {
-  wave: 'Wave', nod: 'Nod_Yes', shake: 'Shake_No', open: 'Present', offer: 'Present', 'offer left': 'Present', shrug: 'Confused',
-  lean: 'Try_Again', cheer: 'Celebrate', idea: 'Good_Job', giggle: 'Laugh', wink: 'Smile', look: 'Smile', 'beat left': null, 'beat right': null,
-};
+// mascot.js wants a list of mouth shapes with times. Here the "time" is only the place in this list. 'sil' is last, because
+// mascot.js nods at each shape that comes after it.
+const VISEMES = ['PP', ...Object.values(MOUTHS), 'sil'];
+const CUES = VISEMES.map((viseme, time) => ({ time, viseme }));
 const PRESS = 180; // milliseconds the lips stay pressed for b, m and p. After that it is a pause and they relax
 
+// The clips for each gesture name of the Rive character. Small hand beats are already part of Talk.
+const CLIPS = {
+  wave: ['Wave'], nod: ['Nod_Yes'], shake: ['Shake_No'], open: ['Present', 'Welcome'], offer: ['Present'], 'offer left': ['Curious'], shrug: ['Confused'],
+  lean: ['Curious'], cheer: ['Celebrate', 'Happy'], idea: ['Idea'], giggle: ['Laugh'], wink: ['Smile'], look: ['Curious'], 'beat left': [], 'beat right': [],
+};
+// Clips that Rive has no gesture for. Looked at first, then the list of the Rive character.
+const MEANINGS = [
+  [/\b(sorry|sad|hurt|lost|scared|afraid)\b|दुख|माफ़|डर|દુઃખ|માફ|ડર|lo siento|triste/iu, ['Comfort']],
+  [/one, two, three|\bcount\b|एक, दो, तीन|गिन|એક, બે, ત્રણ|ગણીએ|uno, dos, tres/iu, ['Count_123']],
+  [/\bthank|शुक्रिया|धन्यवाद|આભાર|gracias/iu, ['Thank_You']],
+  [/\bproud\b|गर्व|ગર્વ|orgullos/iu, ['Proud']],
+  [/\b(well done|good job|great job|bravo|correct|that.s right)\b|शाबाश|શાબાશ|muy bien/iu, ['Good_Job', 'Clap']],
+  [/\b(hooray|hurray|yay|birthday|jump)\b|जन्मदिन|कूद|જન્મદિવસ|કૂદ/iu, ['Celebrate', 'Happy']],
+  [/\b(dance|dancing|music)\b|नाच|નાચ|bailar/iu, ['Dance']],
+  [/\b(sleep|sleeping|sleepy|tired|good night)\b|नींद|ઊંઘ|dormir/iu, ['Sleepy']],
+  [/\b(try again|almost|not quite)\b|फिर से|ફરીથી/iu, ['Try_Again']],
+  [/\b(wow|guess what)\b|अरे वाह|અરે વાહ/iu, ['Surprised']],
+];
+const FIDGETS = ['Smile', 'Curious', 'Finger_Wiggle', 'Shy', 'Happy', 'Dance']; // now and then while resting
+const CHEERFUL = new Set(['Celebrate', 'Happy', 'Dance', 'Laugh', 'Clap', 'Surprised', 'Smile']); // not when the talk is about something sad
+const anyOf = list => list[Math.floor(Math.random() * list.length)];
+
 export async function createCharacter3D(canvas, { meanings, letter }) {
-  const mascot = await Mascot.load(new URL('mascot.glb', import.meta.url).href);
+  const info = await (await fetch(new URL('mascot_clips.json', import.meta.url))).json();
+  const mascot = await Mascot.load(new URL('mascot.glb', import.meta.url).href, info);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
 
-  // The light and shadow of the package's demo.
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.42;
-  const light = new THREE.DirectionalLight(0xffffff, 1.05);
-  light.position.set(-1.5, 3, 3); light.castShadow = true;
-  light.shadow.mapSize.set(1024, 1024); light.shadow.radius = 6; light.shadow.normalBias = 0.02;
-  Object.assign(light.shadow.camera, { left: -1.2, right: 1.2, top: 1.6, bottom: -1.2 });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.ShadowMaterial({ opacity: 0.16 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-  mascot.object.traverse(part => { if (part.isMesh) part.castShadow = part.receiveShadow = true; });
-  scene.add(light, floor, mascot.object);
+  // The light of the package's example.
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
+  const light = new THREE.DirectionalLight(0xffffff, 1.5); light.position.set(-1.2, 3, 3);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc9b6e6, 2), light);
+  const turntable = new THREE.Group(); turntable.add(mascot.object); scene.add(turntable);
+  const view = { turn: 0, tilt: 0, toTurn: 0, toTilt: 0, far: 3 }; // how far the character is turned, and the camera raised, in radians
+
+  function look() {
+    turntable.rotation.y = view.turn;
+    camera.position.set(0, 0.69 + view.far * Math.sin(view.tilt), view.far * Math.cos(view.tilt)); camera.lookAt(0, 0.69, 0);
+  }
+  function faceFront() { view.turn %= 2 * Math.PI; if (Math.abs(view.turn) > Math.PI) view.turn -= Math.sign(view.turn) * 2 * Math.PI; view.toTurn = view.toTilt = 0; } // the short way round
+
+  // Drag with a finger or the mouse to turn the character all the way round, or to look from above. A double tap turns it to the front.
+  let drag = null, dragged = false;
+  canvas.addEventListener('pointerdown', event => {
+    if (drag || event.button) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY }; dragged = false; canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id) return;
+    const x = event.clientX - drag.x, y = event.clientY - drag.y;
+    if (!dragged && Math.hypot(x, y) < 8) return; // still a tap
+    dragged = true; drag.x = event.clientX; drag.y = event.clientY;
+    view.toTurn += x * 0.01; view.toTilt = THREE.MathUtils.clamp(view.toTilt + y * 0.005, -0.1, 0.7);
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(end, event => { if (event.pointerId === drag?.id) drag = null; });
+  canvas.addEventListener('click', event => { if (dragged) event.stopImmediatePropagation(); }, true); // only a tap stops the talking
+  canvas.addEventListener('dblclick', () => { if (!dragged) faceFront(); });
 
   function fit() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return; // hidden
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const far = Math.max(1.75, 1.5 / camera.aspect) / 2 / Math.tan(camera.fov * Math.PI / 360);
-    camera.position.set(0, 0.7 + far * 0.12, far); camera.lookAt(0, 0.7, 0);
-    camera.updateProjectionMatrix();
+    const tall = Math.max(1.5, 1.46 / camera.aspect); // room for the highest jump and the widest arms
+    view.far = tall / 2 / Math.tan(camera.fov * Math.PI / 360); look();
+    camera.updateProjectionMatrix(); renderer.render(scene, camera);
   }
   new ResizeObserver(fit).observe(canvas);
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let mode = 'idle', mood = 'happy', mouthNow = null, closedAt = null, timers = [], again = null, faceOn = 1;
-  const face = Object.fromEntries(SHAPES.map(name => [name, 0]));
+  let mode = 'idle', mood = 'happy', timers = [], closedAt = null;
+  let acting = null, loopEnd = null; // the gesture that plays now: { clip, soft, started }. A soft one stops when the child talks
 
-  const modeClip = () => calm.matches ? 'Idle' : mode === 'talking' && mood === 'excited' ? 'Talk_Excited' : MODES[mode] || 'Idle';
-  function pose() { clearTimeout(again); mascot.setState(modeClip()); }
-  const seconds = clip => mascot.actions[clip].getClip().duration;
-  const resting = () => mascot.currentName === mascot.state; // no gesture is playing
-
-  function play(name) {
-    const clip = name in CLIPS ? CLIPS[name] : name;
-    if (!clip || calm.matches) return;
-    clearTimeout(again);
-    mascot.fadeTo(clip); // a one-time clip goes back by itself. A loop is played for about 4 seconds
-    if (mascot.isLoop(clip)) again = setTimeout(pose, Math.max(1, Math.round(4 / seconds(clip))) * seconds(clip) * 1000);
+  const lasts = clip => { const { seconds, loop } = info.clips[clip]; return loop ? Math.max(1, Math.round(4 / seconds)) * seconds : seconds; }; // a loop is played for about 4 seconds
+  const rest = () => { clearTimeout(loopEnd); acting = null; };
+  function act(clip, soft = false) {
+    if (!clip || !mascot.actions[clip] || calm.matches) return;
+    rest(); acting = { clip, soft, started: false };
   }
-
-  function mouthShape(shape) {
-    if (shape !== 'closed') { closedAt = null; return mascot.setViseme(MOUTHS[shape], 0.9); }
-    closedAt ??= performance.now();
-    mascot.setViseme('PP', performance.now() - closedAt < PRESS ? 0.9 : 0);
-  }
-  function relaxMouth() { closedAt = null; mascot.stopSpeaking(); }
-
-  // The mood, on top of what the clip does with the face. mascot.update() takes it off again before the next frame.
-  function showMood(dt) {
-    faceOn = THREE.MathUtils.damp(faceOn, resting() ? 1 : 0, 10, dt); // gestures have a face of their own
-    const open = 1 - Math.max(mascot.getMorph('blink_L'), mascot.getMorph('blink_R'));
-    for (const name of SHAPES) {
-      face[name] = THREE.MathUtils.damp(face[name], FACES[mood][name] || 0, 10, dt);
-      const share = name.startsWith('eyes') ? open : 1 - (mascot.blend || 0); // a blink and the speech go first
-      const now = mascot.getMorph(name);
-      mascot.setMorph(name, Math.max(now, face[name] * faceOn * share));
+  // Called for each frame, so changes that come together, such as "rest" and then "wave", are one smooth movement.
+  function pose() {
+    if (acting) {
+      if (acting.started) return;
+      acting.started = true; mascot.play(acting.clip, 0.3);
+      if (info.clips[acting.clip].loop) loopEnd = setTimeout(rest, lasts(acting.clip) * 1000); else mascot.after = rest;
+      return;
     }
+    const [clip, speed] = calm.matches ? ['Idle', 1] : mode === 'talking' ? EMOTIONS[mood].talk : [MODES[mode], 1];
+    if (mascot.name !== clip) mascot.play(clip, calm.matches ? 0 : 0.35, speed);
+  }
+
+  function visemeOf(shape) {
+    if (shape !== 'closed') { closedAt = null; return MOUTHS[shape] || 'sil'; }
+    closedAt ??= performance.now();
+    return performance.now() - closedAt < PRESS ? 'PP' : 'sil';
+  }
+  function moveMouth(shapeNow) { closedAt = null; if (shapeNow) mascot.startSpeech(CUES, () => VISEMES.indexOf(visemeOf(shapeNow()))); else mascot.stopSpeech(); }
+
+  const hush = () => { timers.forEach(clearTimeout); timers = []; };
+  function fidget() {
+    timers = [setTimeout(() => { if (!acting && mood !== 'caring') act(anyOf(FIDGETS), true); fidget(); }, 7000 + Math.random() * 6000)];
   }
 
   const clock = new THREE.Clock(false);
   function draw() {
-    const dt = Math.min(clock.getDelta(), 0.05);
-    if (mouthNow) mouthShape(mouthNow());
+    pose();
     mascot.mixer.timeScale = calm.matches ? 0 : 1;
-    mascot.update(dt); showMood(dt);
+    const dt = Math.min(clock.getDelta(), 0.1);
+    mascot.update(dt);
+    view.turn = THREE.MathUtils.damp(view.turn, view.toTurn, 14, dt); view.tilt = THREE.MathUtils.damp(view.tilt, view.toTilt, 14, dt); look();
     renderer.render(scene, camera);
   }
-  const hush = () => { timers.forEach(clearTimeout); timers = []; };
-  calm.addEventListener('change', pose);
+  calm.addEventListener('change', rest);
 
+  const gestures = Object.keys(info.clips).filter(clip => !Object.values(MODES).includes(clip));
   return {
-    gestures: mascot.clips.filter(clip => !Object.values(MODES).includes(clip)),
-    gesture: play,
-    setMode(name) { mode = name; hush(); pose(); },
-    setMood(name) { mood = name in FACES ? name : 'happy'; if (mascot.state !== modeClip()) pose(); },
-    setMouth(shape) { if (shape === 'closed') relaxMouth(); else mouthShape(shape); },
-    followMouth(shapeNow) { mouthNow = shapeNow; if (!shapeNow) relaxMouth(); },
-    // One gesture for each sentence that asks for one, chosen by the same words as the Rive character's.
+    gestures,
+    // What "Play all moves" shows: [mode, mood, seconds, gesture]. Every clip comes once.
+    tour: [
+      ['listening', 'happy', 4], ['thinking', 'happy', 4], ['talking', 'happy', 4], ['talking', 'excited', 3], ['talking', 'caring', 4],
+      ...gestures.map(clip => ['idle', 'happy', lasts(clip) + 0.6, clip]),
+    ],
+    gesture: name => act(name in CLIPS ? anyOf(CLIPS[name]) : name),
+    setMode(name) {
+      mode = name; hush();
+      if (name === 'listening' && acting?.soft) rest();
+      if (name === 'idle') fidget();
+    },
+    setMood(name) { mood = name in LEVELS ? name : 'happy'; mascot.setEmotion(mood, LEVELS[mood], Infinity); },
+    setMouth: shape => moveMouth(shape === 'closed' ? null : () => shape),
+    // Smiles between the talking come with the mood, so the mouth follows only while talking.
+    followMouth: shapeNow => moveMouth(mode === 'talking' ? shapeNow : null),
+    // One gesture for each sentence that asks for one. The next one waits until the one before has ended.
     perform(text) {
       hush();
-      let at = 0.15, free = 0, last = '';
+      let at = 0.15, last = '';
       for (const sentence of text.match(/[^.!?।？！。]+[.!?।？！。]*/gu) || []) {
-        const names = meanings.find(([words]) => words.test(sentence.trim()))?.[1] || [];
-        const name = names[Math.floor(Math.random() * names.length)], clip = CLIPS[name];
-        if (clip && clip !== last && at >= free) {
-          timers.push(setTimeout(play, at * 1000, name));
-          free = at + seconds(clip) + 0.5; last = clip;
-        }
+        const fits = ([words]) => words.test(sentence.trim());
+        let clip = anyOf(MEANINGS.find(fits)?.[1] || (meanings.find(fits)?.[1] || []).flatMap(name => CLIPS[name]));
+        if (mood === 'caring' && CHEERFUL.has(clip)) clip = 'Comfort';
+        if (clip && clip !== last) { timers.push(setTimeout(() => { if (!acting) act(clip, true); }, at * 1000)); last = clip; }
         at += sentence.length * letter;
       }
+    },
+    // The face on the canvas, in screen pixels. The calling screen puts its round picture around it.
+    // Each call starts with the character facing the child.
+    face() {
+      view.turn = view.tilt = view.toTurn = view.toTilt = 0; fit(); camera.updateMatrixWorld();
+      const { x, y } = new THREE.Vector3(0, 0.96, 0).project(camera), tall = 2 * camera.position.z * Math.tan(camera.fov * Math.PI / 360);
+      return { x: (x + 1) / 2 * canvas.clientWidth, y: (1 - y) / 2 * canvas.clientHeight, r: 0.36 / tall * canvas.clientHeight };
     },
     // Draws only while it is on the screen.
     show(on) {
       if (on) { fit(); clock.start(); renderer.setAnimationLoop(draw); }
-      else { renderer.setAnimationLoop(null); clock.stop(); hush(); mouthNow = null; relaxMouth(); pose(); }
+      else { renderer.setAnimationLoop(null); clock.stop(); hush(); rest(); moveMouth(null); }
     },
   };
 }

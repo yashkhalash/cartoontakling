@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mascot in Flask</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;min-height:100dvh;font:17px/1.45 system-ui,sans-serif;background:#f4effb;color:#2b1a4d;display:flex;flex-direction:column;align-items:center}
+  #mascot{width:min(100%,560px);height:min(62dvh,560px)} main{width:min(100% - 32px,560px);padding-bottom:24px}
+  #reply{min-height:3em;margin:0 0 12px} form,.row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  input,button{font:inherit;padding:10px 14px;border:1px solid #cbb9ea;border-radius:10px;color:inherit;background:#fff} input{flex:1;min-width:0} button{cursor:pointer} :focus-visible{outline:2px solid #4a2a86;outline-offset:2px}
+</style>
+<script type="importmap">{"imports":{
+  "three":"{{ url_for('static', filename='vendor/three/three.module.min.js') }}",
+  "three/addons/":"{{ url_for('static', filename='vendor/three/') }}"}}</script>
+</head>
+<body>
+<div id="mascot"></div>
+<main>
+  <p id="reply" aria-live="polite">Hello! How are you feeling today?</p>
+  <form id="ask"><input id="text" aria-label="Your message" placeholder="Tell me something" autocomplete="off"><button>Send</button></form>
+  <p id="question">What is 2 + 3?</p>
+  <div class="row"><button data-answer="4">4</button><button data-answer="5">5</button><button data-answer="6">6</button></div>
+</main>
+<script>window.MASCOT_URL = "{{ url_for('static', filename='mascot/') }}"; window.ASK_URL = "{{ url_for('ask') }}";</script>
+<script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

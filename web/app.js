@@ -5,12 +5,12 @@
   const MOODS = { happy: 'Happy', excited: 'Excited', caring: 'Caring', surprised: 'Surprised' };
   const MOUTHS = { closed: 'Closed', aa: 'aa', ah: 'ah', ee: 'ee', oh: 'oh', oo: 'oo', fv: 'f v', ll: 'l', ss: 's', rr: 'r', kk: 'k' };
   const TALK = ['ah', 'll', 'oh', 'closed', 'ee', 'ss', 'aa', 'rr', 'oo', 'closed', 'fv', 'aa', 'kk', 'oh', 'closed', 'closed'];
-  const TOUR = [ // move, mood, seconds, wave
-    ['idle', 'happy', 2.6, true], ['listening', 'happy', 2.2], ['thinking', 'happy', 2.2], ['talking', 'happy', 3],
-    ['talking', 'excited', 3], ['idle', 'surprised', 2], ['talking', 'caring', 3], ['idle', 'happy', 2.4, true],
+  const TOUR = [ // move, mood, seconds, gesture. The Blender character has a list of its own
+    ['idle', 'happy', 2.6, 'wave'], ['listening', 'happy', 2.2], ['thinking', 'happy', 2.2], ['talking', 'happy', 3],
+    ['talking', 'excited', 3], ['idle', 'surprised', 2], ['talking', 'caring', 3], ['idle', 'happy', 2.4, 'wave'],
   ];
   const RING = 2300; // milliseconds from one ring to the next. The call is answered after the second
-  const FACE = { x: 20, y: -385, r: 400 }; // the face in the character picture, measured from its middle
+  const FACE = { x: 20, y: -385, r: 400 }; // the face in the Rive character's picture, measured from its middle
   let character, tourTimer = null;
   const HELLO = {
     en: "Hi friend! I'm Elvo, your computer cartoon buddy. What shall we talk about?",
@@ -71,9 +71,10 @@
 
   function stopTour() { clearTimeout(tourTimer); tourTimer = null; $('show').textContent = 'Play all moves'; $('show').setAttribute('aria-pressed', 'false'); }
   function tour(step = 0) {
-    if (step === TOUR.length) return stopTour();
-    const [mode, mood, seconds, wave] = TOUR[step];
-    setMode(mode); setMood(mood); if (wave) character.gesture('wave');
+    const steps = character.tour || TOUR;
+    if (step === steps.length) return stopTour();
+    const [mode, mood, seconds, gesture] = steps[step];
+    setMode(mode); setMood(mood); if (gesture) character.gesture(gesture);
     $('show').textContent = 'Stop'; $('show').setAttribute('aria-pressed', 'true');
     tourTimer = setTimeout(tour, seconds * 1000, step + 1);
   }
@@ -465,15 +466,16 @@
 
   // Puts the round picture around the character's face, wherever the face is on this screen.
   function placeRing() {
-    const canvas = $('character'), { clientWidth: width, clientHeight: height } = $('stage');
+    const canvas = $(MODELS[shown]?.canvas || 'character'), { clientWidth: width, clientHeight: height } = $('stage');
     const size = Math.min(canvas.offsetWidth / 1536, canvas.offsetHeight / 1618); // screen pixels for one picture pixel
+    const face = character.face?.() || { x: canvas.offsetWidth / 2 + FACE.x * size, y: canvas.offsetHeight / 2 + FACE.y * size, r: FACE.r * size };
     const r = Math.min(width * 0.27, height * 0.18);
     const places = {
-      x: canvas.offsetLeft + canvas.offsetWidth / 2 + FACE.x * size, y: canvas.offsetTop + canvas.offsetHeight / 2 + FACE.y * size,
+      x: canvas.offsetLeft + face.x, y: canvas.offsetTop + face.y,
       cx: width / 2, cy: height * 0.36, r,
     };
     for (const [name, value] of Object.entries(places)) $('stage').style.setProperty(`--${name}`, `${value}px`);
-    $('stage').style.setProperty('--s', r / (FACE.r * size));
+    $('stage').style.setProperty('--s', r / face.r);
   }
 
   // Talks to the child on the home page until they call, and again after a call. Browsers block sound until the first click
@@ -598,35 +600,55 @@
     }
   }
 
-  // The test page can show the Rive or the Blender character. Calls and the home page always use Rive.
-  let rive, blender = null, loading = null, engine = 'rive'; // blender is loaded the first time it is chosen
+  // The character is chosen when a call starts, and on the test page. Rive is loaded with the page, the others when they are first needed.
+  const MODELS = {
+    blender: { canvas: 'mascot', label: 'Blender character', load: () => import('./blender/character3d.js').then(file => file.createCharacter3D($('mascot'), characterWords)) },
+    '3d': { canvas: 'elvo3d', label: 'still 3D character', load: () => import('./elvo/character3d.js').then(file => file.createCharacter3D($('elvo3d'))) },
+  };
+  const ready = {}, loading = {};
+  let engine = 'rive', shown = 'rive'; // the one that was asked for, and the one on the screen
+  function load(name) { return loading[name] ??= MODELS[name].load().catch(error => { loading[name] = null; throw error; }); }
   function gestureButtons() {
     $('gesture').replaceChildren();
     addButtons('gesture', Object.fromEntries(character.gestures.map(name => [name, (name[0].toUpperCase() + name.slice(1)).replaceAll('_', ' ')])), name => character.gesture(name));
   }
+  // Gives true when this character is on the screen, false when it did not load or another one was chosen meanwhile.
   async function useEngine(name) {
     engine = name; press('engine', name);
-    if (name === 'blender' && !blender) {
-      note('Loading the Blender character');
-      try {
-        loading ??= import('./blender/character3d.js').then(file => file.createCharacter3D($('mascot'), characterWords));
-        blender = await loading;
-      } catch (error) {
-        loading = null;
+    if (!ready[name]) {
+      note(`Loading the ${MODELS[name].label}`);
+      try { ready[name] = await load(name); }
+      catch (error) {
         console.error(error);
-        if (engine === 'blender') { engine = 'rive'; press('engine', 'rive'); note('The Blender character did not load. It needs a browser with WebGL.'); }
-        return;
+        if (engine === name) { engine = shown; press('engine', shown); note(`The ${MODELS[name].label} did not load. Check the internet and that this browser has WebGL.`); }
+        return false;
       }
-      if (engine !== 'blender') return; // Rive or Back was pressed while it loaded
-      note();
+      if (engine !== name) return false;
     }
-    const next = name === 'blender' ? blender : rive;
-    if (next === character) return note();
-    stopTour(); stopSpeech(); setMode('idle'); // the one that leaves comes to rest
-    $('mascot').hidden = name !== 'blender'; // before show(), which measures it
-    blender.show(name === 'blender');
-    $('stage').classList.toggle('blender', name === 'blender');
-    character = next; gestureButtons(); setMode('idle'); setMood(mood);
+    note();
+    if (name === shown) return true;
+    stopTour(); stopSpeech(); setMode('idle'); character.show?.(false); // the one that leaves comes to rest
+    for (const [key, { canvas }] of Object.entries(MODELS)) $(canvas).hidden = key !== name; // before show(), which measures it
+    $('stage').classList.toggle('blender', name === 'blender'); $('stage').classList.toggle('still', name === '3d');
+    character = ready[name]; shown = name; character.show?.(true);
+    gestureButtons(); setMode('idle'); setMood(mood);
+    return true;
+  }
+
+  // "Tap to call" first asks which character to call.
+  let picked = null;
+  function choose() {
+    stopTour(); inviting++; stopSpeech(); $('invite').textContent = ''; // no talking behind the question
+    load('blender').catch(() => {}); // starts early, so the call does not have to wait
+    picked = null; $('choose').showModal();
+  }
+  async function chosen() {
+    if (!picked) return invite(8); // closed without a choice
+    $('start').disabled = true;
+    const here = await useEngine(picked);
+    $('start').disabled = false;
+    if (call || $('stage').dataset.view !== 'home') return; // the test page was opened while it loaded
+    if (here) startCall(); else invite(8);
   }
 
   if (self !== top) $('screens').hidden = true; // already inside screens.html
@@ -637,10 +659,24 @@
   addEventListener('appinstalled', () => { $('install').hidden = true; });
   $('install').onclick = () => { installer?.prompt(); installer = null; $('install').hidden = true; };
 
-  try { character = rive = await createCharacter($('character')); }
-  catch { $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload.'; return; }
+  // RIVA_ANIMATION in .env: true is only Rive, false is only Blender. Without it, Rive is on the home page and each call asks.
+  const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
+  const only = { true: 'rive', false: 'blender' }[status.riva_animation];
+  $('engine').parentElement.hidden = Boolean(only);
+  try {
+    if (only === 'blender') {
+      $('stage').classList.add('blender'); $('mascot').hidden = false;
+      character = ready.blender = await load('blender'); engine = shown = 'blender'; character.show(true);
+    } else character = ready.rive = await createCharacter($('character'));
+  } catch (error) {
+    console.error(error);
+    $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload. The 3D character also needs a browser with WebGL.'; return;
+  }
 
-  $('start').onclick = startCall; $('start').disabled = false;
+  $('start').onclick = only ? () => startCall() : choose; $('start').disabled = false;
+  for (const b of document.querySelectorAll('#choose [data-name]')) b.onclick = () => { picked = b.dataset.name; wakeSound(); $('choose').close(); };
+  $('choose-cancel').onclick = () => $('choose').close();
+  $('choose').onclose = chosen;
   $('end').onclick = endCall; $('mute').onclick = mute;
   $('type').onclick = () => typing($('typing').hidden);
   $('zoom').onclick = zoom;
@@ -651,10 +687,10 @@
   hold.onkeyup = hold.onblur = holdEnd;
   hold.oncontextmenu = event => event.preventDefault(); // a long press on a phone
   $('raise').onclick = raiseHand;
-  $('hush').onclick = $('character').onclick = interrupt;
+  $('hush').onclick = $('character').onclick = $('mascot').onclick = interrupt;
   $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
   if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); }; // the link may be left out of the page
-  $('close-controls').onclick = () => { stopTour(); quiet(); useEngine('rive'); note(); show('home'); invite(8); };
+  $('close-controls').onclick = () => { stopTour(); quiet(); useEngine(only || 'rive'); note(); show('home'); invite(8); };
 
   const quietly = choose => name => { stopSpeech(); choose(name); };
   addButtons('mode', MODES, quietly(setMode)); addButtons('mood', MOODS, setMood); addButtons('mouth', MOUTHS, quietly(setMouth));
@@ -665,7 +701,6 @@
   $('stop').onclick = () => stopSpeech();
   $('text').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!speech) $('say').requestSubmit(); } };
   setMode('idle'); setMood('happy');
-  const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
   const missing = [status.demo && 'ElevenLabs', status.chat_demo && 'OpenAI'].filter(Boolean);
   if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
   if (!speech && !$('note').textContent) note();
