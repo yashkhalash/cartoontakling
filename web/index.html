@@ -155,7 +155,11 @@ html,body{height:100dvh;overscroll-behavior:none}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .15s,background .15s}
 button:active:not(:disabled){transform:scale(.94)}
 .stage{height:100dvh;min-height:0;max-height:none}
-.stage[data-view=controls]{min-height:750px}
+/* The test buttons scroll in their own column, so Elvo stays in view. Messages stay at the bottom of it. */
+.stage[data-view=controls] .talk{justify-content:start;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--violet) transparent}
+.stage[data-view=controls] .talk>*{flex-shrink:0}
+.stage[data-view=controls] #note{position:sticky;bottom:0;padding:10px 16px;border-radius:18px;background:var(--paper)}
+@media(min-width:821px),(orientation:landscape){.stage[data-view=controls] .talk{padding:4px 12px 4px 4px}}
 .actor canvas{max-height:1000px}
 #home{padding:28px;border-radius:36px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--edge),var(--lift)}
 .tap{background:linear-gradient(120deg,#7c58dc,#6a4bc4 55%,#b05fc9);box-shadow:0 12px 30px #6a4bc466,inset 0 2px 0 #ffffff40}
@@ -190,9 +194,8 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
  .lead{font-size:16px;text-align:center;text-wrap:balance}
  #note{text-align:center}
  .tap{min-height:68px;font-size:24px}
- .stage[data-view=controls]{grid-template-rows:34dvh minmax(0,1fr);min-height:0}
+ .stage[data-view=controls]{grid-template-rows:34dvh minmax(0,1fr)}
  .stage[data-view=controls] .actor{padding-top:calc(12px + var(--top))}
- .stage[data-view=controls] .talk{justify-content:start;overflow-y:auto}
 }
 /* ---- A call on an upright phone: like a video call, with one row of buttons in a dock. */
 @media(max-width:700px) and (orientation:portrait){
@@ -220,8 +223,6 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 @media(orientation:landscape) and (max-height:520px){
  .stage:not([data-view=call]){grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(280px,44%);gap:0 16px;padding:calc(10px + var(--top)) calc(16px + var(--right)) calc(10px + var(--bottom)) calc(16px + var(--left))}
  .talk{gap:8px}
- .stage[data-view=controls]{min-height:0}
- .stage[data-view=controls] .talk{justify-content:start;overflow-y:auto}
  h1{font-size:24px}.lead{font-size:15px;line-height:1.35}
  #home{gap:12px;padding:16px 20px;border-radius:28px}
  .tap{min-height:56px;font-size:21px}
@@ -245,17 +246,29 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 }
 </style>
 <style>
-/* The Blender character stands in the same place as the Rive one, which only turns invisible. */
-#character,#mascot{grid-area:1/1}
-.stage.blender #character,.stage.blender .actor::before{visibility:hidden}
+/* The 3D characters stand in the same place as the Rive one, which only turns invisible. The still one cannot move, so the buttons for that go away. */
+#character,#mascot,#elvo3d{grid-area:1/1}
+.stage.blender #character,.stage.still #character,.stage.still .actor::before{visibility:hidden}
+.stage.still .moves{display:none}
+#mascot{cursor:grab;touch-action:none}#mascot:active{cursor:grabbing}
+/* Which character to call. */
+#choose{width:min(460px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:28px;border:0;border-radius:36px;background:var(--paper);color:var(--ink);box-shadow:var(--lift);overflow-y:auto}
+#choose::backdrop{background:#2e215099}
+#choose h2{margin-bottom:18px;font-size:28px;line-height:1.1;font-weight:600;text-align:center;text-wrap:balance}
+.pick{display:block;width:100%;margin-bottom:12px;padding:16px 22px;border-radius:24px;background:var(--lilac);text-align:start}
+.pick:hover{background:#d8c3f7}
+.pick b{display:block;font-size:22px;line-height:1.3;font-weight:600}
+.pick span{font:500 15px/1.4 Nunito,system-ui,sans-serif;color:var(--soft)}
+#choose-cancel{display:block;margin:0 auto}
 </style>
-<script type="importmap">{"imports":{"three":"./blender/three/three.module.min.js","three/addons/":"./blender/three/"}}</script>
+<script type="importmap">{"imports":{"three":"./elvo/three/three.module.min.js","three/addons/":"./elvo/three/"}}</script>
 </head>
 <body>
 <main class="stage" id="stage" data-view="home">
   <div class="actor">
     <canvas id="character" role="img" aria-label="Elvo, a lavender cartoon character with the letter e on each palm"></canvas>
-    <canvas id="mascot" role="img" aria-label="Elvo in 3D, a lavender character with the letter e on each palm" hidden></canvas>
+    <canvas id="mascot" role="img" aria-label="Elvo in 3D, a lilac character with the letter e on each palm" hidden></canvas>
+    <canvas id="elvo3d" role="img" aria-label="Elvo in 3D, a lilac character waving, with the letter e on each palm" hidden></canvas>
     <p class="state" id="state" role="status">Waking up</p>
     <p class="invite" id="invite" aria-live="polite"></p>
   </div>
@@ -268,9 +281,9 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h7A2.5 2.5 0 0 1 15 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 16.5zM16.5 10.5 21 7.5v9l-4.5-3z" fill="currentColor"/></svg>
         Tap to call</button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
-      <!-- <p class="small">Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save the recording.</p>
+      <p class="small">Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save the recording.</p>
       <button type="button" class="link" id="open-controls">Moves, moods and speech test</button>
-     -->
+    
     </div>
 
     <div class="view" id="controls" hidden>
@@ -278,6 +291,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div><h2>Test with</h2><div class="row" id="engine">
       <button type="button" data-name="rive" aria-pressed="true">Rive (2D)</button>
       <button type="button" data-name="blender" aria-pressed="false">Blender (3D)</button>
+      <button type="button" data-name="3d" aria-pressed="false">Still model (3D)</button>
     </div></div>
     <form id="say">
       <label for="text">What should I say?</label>
@@ -287,13 +301,13 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
         <button type="button" id="stop" disabled>Stop</button>
       </div>
     </form>
-    <div class="row main">
+    <div class="row main moves">
       <button type="button" id="show" aria-pressed="false">Play all moves</button>
     </div>
-    <div><h2>Moves</h2><div class="row" id="mode"></div></div>
-    <div><h2>Gestures</h2><div class="row" id="gesture"></div></div>
-    <div><h2>Moods</h2><div class="row" id="mood"></div></div>
-    <div><h2>Mouth shapes</h2><div class="row" id="mouth"></div></div>
+    <div class="moves"><h2>Moves</h2><div class="row" id="mode"></div></div>
+    <div class="moves"><h2>Gestures</h2><div class="row" id="gesture"></div></div>
+    <div class="moves"><h2>Moods</h2><div class="row" id="mood"></div></div>
+    <div class="moves"><h2>Mouth shapes</h2><div class="row" id="mouth"></div></div>
     </div>
     <p id="note" role="alert"></p>
   </section>
@@ -322,6 +336,12 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     </div>
   </section>
 </main>
+<dialog id="choose" aria-labelledby="choose-title">
+  <h2 id="choose-title">Which Elvo do you want to call?</h2>
+  <button type="button" class="pick" data-name="rive"><b>Rive (2D)</b><span>The drawn Elvo</span></button>
+  <button type="button" class="pick" data-name="blender"><b>Blender (3D)</b><span>The 3D Elvo with all the new moves. Drag to turn it around</span></button>
+  <button type="button" class="link" id="choose-cancel">Not now</button>
+</dialog>
 <nav class="screens" id="screens" aria-label="See Elvo on another screen"><a href="screens.html#phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></a><a href="screens.html#tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></a><a href="screens.html#laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></a></nav>
 <script src="rive/rive.js"></script>
 <script src="character.js"></script>

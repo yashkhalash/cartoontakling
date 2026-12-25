@@ -73,6 +73,13 @@ def is_fixed(text):
     return any(f"{quote}{text}{quote}" in page for quote in "'\"")
 
 
+def riva_animation(path=ROOT / ".env"):
+    """RIVA_ANIMATION in .env: True means only the Rive character, False only the Blender one, None that the page asks.
+    It is read for each visit, so a change needs only a reload of the page."""
+    value = os.getenv("RIVA_ANIMATION") or read_env(path).get("RIVA_ANIMATION", "")
+    return {"true": True, "false": False}.get(value.strip().lower())
+
+
 class Handler(SimpleHTTPRequestHandler):
     timeout = 60  # seconds without any data, so a stuck visitor does not hold the server
     # Set here because Windows can report the wrong type for some of these.
@@ -88,6 +95,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.public = public
         self.voice, self.brain, self.ears = voice, brain, ears
         super().__init__(*args, **kwargs)
+
+    def end_headers(self):
+        # The browser asks each time if a file has changed, so it never mixes old and new files of the page.
+        if self.command in ("GET", "HEAD") and not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def locked(self):
         """Asks for the password and gives True if the visitor has not sent it."""
@@ -107,7 +120,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         if self.path == "/api/status":
-            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS})
+            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "riva_animation": riva_animation()})
         else:
             super().do_GET()
 

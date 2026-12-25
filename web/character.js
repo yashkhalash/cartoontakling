@@ -100,6 +100,8 @@
             },
             setMood(m) { mood = m; input.mood.value = MOODS[m] ?? 0; },
             setMouth: mouth,
+            // Draws only while it is on the screen. It goes on from where it stopped.
+            show(on) { if (on) { player.lastRenderTime = 0; player.startRendering(); } else { relax(); player.stopRendering(); } },
             followMouth(fn) { const idle = !mouthNow; mouthNow = fn; if (!fn) mouth('closed'); else if (idle) follow(); },
           });
         },

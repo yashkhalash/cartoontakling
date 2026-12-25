@@ -4,48 +4,75 @@ A live call with Elvo, a cartoon character. Talk or type, and it answers in the 
 
 ## Project at a glance
 
-- **Cartoon character:** Rive
+- **Cartoon character:** Blender (3D) or Rive (2D), set by `RIVA_ANIMATION` in `.env`
+- **Listening:** ElevenLabs (Scribe v2), with Groq as the backup
 - **Voice:** ElevenLabs (Eleven v3 Conversational)
 - **Reply:** OpenAI (GPT-6 Luna)
 
 How one turn works:
 
-1. The user speaks, and Groq turns the speech into text. Typing skips this step.
+1. The user speaks, and ElevenLabs turns the speech into text. Typing skips this step.
 2. GPT-6 Luna writes a short reply, and a second request checks that it is safe.
 3. ElevenLabs turns the reply into speech.
-4. Rive moves the character's mouth and face in the browser to match.
+4. The browser moves the character's mouth and face to match.
 
 **Status:** working on a local computer, not live yet. Before launch it needs online hosting with `https` (the server only accepts `localhost` now), login, and limits on how much each user can spend.
 
 ## Production cost
 
+US dollars before tax, using ElevenLabs and OpenAI prices checked on 25 December 2026. These are estimates, so compare them with the real bill after a few calls. Blender and Rive cost the same: both are free and run on the user's own device.
+
+### 1 student
+
+| Talking time | Normal replies | Long replies |
+| --- | --- | --- |
+| 1 minute | about $0.015 | about $0.025 |
+| 5 minutes | about $0.08 | about $0.13 |
+| 10 minutes | about $0.15 | about $0.25 |
+| 20 minutes | about $0.30 | about $0.50 |
+| 30 minutes | about $0.45 | about $0.75 |
+| 60 minutes | about $0.90 | about $1.50 |
+| 20 minutes a day for 30 days | about $9 | about $15 |
+
+The server and backup, about $15 a month, are extra and shared by all students.
+
+One minute with normal replies:
+
+| Part | Cost | Based on |
+| --- | --- | --- |
+| Animation (Blender or Rive) | $0 | Runs on the user's device |
+| Voice (ElevenLabs v3 Conversational) | $0.011 | 4 replies of 68 characters, $0.04 per 1,000 characters. Long replies are about 125 characters |
+| Listening (ElevenLabs Scribe v2) | $0.001 to $0.003 | 16 seconds of sound, $0.20 an hour. Unclear speech is sent up to three times |
+| Replies and safety check (GPT-6 Luna) | $0.002 | About 1,850 tokens in and 450 out for each reply, $0.10 and $0.50 per million |
+
+Without an OpenAI key, Groq writes the replies, at its own prices, which are not included here.
+
 ### 10 users talking at the same time
 
-US dollars a month, before tax. The total depends on how many hours a day all 10 are talking.
+A month with normal replies. The total depends on how many hours a day all 10 are talking.
 
 | Per month | 1 hour a day | 8 hours a day | 24 hours a day |
 | --- | --- | --- | --- |
 | Server and backup | $15 | $15 | $15 |
-| Rive | $0 | $0 | $0 |
-| ElevenLabs | $196 | $1,567 | $4,700 |
-| Replies (GPT-6 Luna) and listening (Groq) | $31 | $250 | $750 |
+| Animation | $0 | $0 | $0 |
+| Voice (ElevenLabs) | $196 | $1,567 | $4,700 |
+| Replies (GPT-6 Luna) and listening (ElevenLabs) | $46 to $78 | $364 to $620 | $1,092 to $1,860 |
 | GPU | $0 | $0 | $0 |
-| **Total** | **about $240** | **about $1,830** | **about $5,470** |
+| **Total** | **about $260 to $290** | **about $1,950 to $2,200** | **about $5,800 to $6,600** |
 
 ### 100 daily users, compared with other services
 
-Estimate for 100 daily users, 10 minutes each: 30,000 minutes a month. US dollars, before tax, using prices checked on 23 December 2026.
+10 minutes each a day: 30,000 minutes a month, with normal replies. The LemonSlice, bitHuman and GPU prices were checked on 23 December 2026.
 
-| Per month | This project (Rive) | With LemonSlice | With bitHuman |
+| Per month | This project (Blender or Rive) | With LemonSlice | With bitHuman |
 | --- | --- | --- | --- |
 | Animation | $0 | $3,000 to $6,600 | about $1,000 |
 | Voice (ElevenLabs) | $326 | $326 | $326 |
-| Replies (GPT-6 Luna) and listening (Groq) | $52 | $52 | $52 |
+| Replies (GPT-6 Luna) and listening (ElevenLabs) | $76 to $129 | $76 to $129 | $76 to $129 |
 | Server and backup | $15 | $15 | $15 |
 | GPU | $0 | $0 | $0 |
-| **Total** | **about $400** | **about $3,400 to $7,000** | **about $1,400** |
+| **Total** | **about $420 to $470** | **about $3,400 to $7,100** | **about $1,400 to $1,500** |
 
-- **This project:** assumes 4 replies a minute of 68 characters each. Longer replies cost more. The Luna and Groq figure is an estimate.
 - **[LemonSlice](https://lemonslice.com/pricing):** $0.10 to $0.22 a minute for the video only, depending on the plan.
 - **[bitHuman](https://docs.bithuman.ai/pricing):** Expression 2, its model for cartoon characters, in its cloud: 4 credits a minute, so 120,000 credits a month. The $999 plan includes 250,000.
 - **GPU:** only needed to host AI models ourselves. One [RunPod](https://www.runpod.io/pricing) GPU running all month costs about $200 (RTX A5000), $650 (RTX 4090) or $1,530 (A100 80 GB).
@@ -194,11 +221,33 @@ While Elvo talks, each sentence gets a gesture that fits its words, such as an o
 
 If the device is set to reduce motion, the character stands still and only its face changes.
 
-## Rive and Blender side by side
+## Rive or Blender
 
-Under **Moves, moods and speech test**, **Test with** switches between **Rive (2D)** and **Blender (3D)**. Both use the same voice, mouth timing, moves and moods, so the same sentence can be compared on each. The Blender character has its own gesture buttons, one for each of its other 19 clips. **Back** returns to Rive, and calls always use Rive.
+`RIVA_ANIMATION` in `.env` decides which character the app uses. After a change, save the file and reload the page. On an online host, set it in the host's settings instead, which restarts the app.
 
-The Blender character is about 2.3 MB plus 0.9 MB for three.js, loaded only when it is first chosen. After changing the model in Blender, replace `web/blender/mascot.glb`.
+| Setting | Character |
+| --- | --- |
+| `RIVA_ANIMATION=true` | Only Rive (2D) |
+| `RIVA_ANIMATION=false` | Only Blender (3D) |
+| empty or missing | The page asks before each call |
+
+With `true` or `false`, the home page, calls and test page all use that character, and nothing asks. The rest of this part is about the empty setting and the Blender character.
+
+**Tap to call** asks which Elvo to call: **Rive (2D)** or **Blender (3D)**. The voice, answers and mouth timing are the same, so the two can be compared fairly. The chosen one stays on the home page after the call, and the next call asks again.
+
+The Blender character has 34 clips. It listens, thinks and talks with its own clips, and each sentence can add one that fits its words, such as counting on its fingers, clapping, dancing or comforting. Those words are in `MEANINGS` in `web/blender/character3d.js`, in front of the list it shares with Rive. Some clips, such as Upset and Walk, are only on the test page.
+
+Drag the Blender character, also during a call, to turn it all the way round or to look from above. It goes on moving and talking meanwhile. A double tap turns it to the front, and each call starts facing the front. A single tap still stops the talking.
+
+Under **Moves, moods and speech test**, **Test with** switches the character, and **Play all moves** plays every Blender clip once, in about two minutes. **Back** returns to Rive.
+
+It is about 3.7 MB, plus three.js, and starts loading when **Tap to call** is pressed. After changing the model in Blender, copy the new `mascot.glb` (and `mascot_clips.json`, if clips changed) to `web/blender/`.
+
+## The still 3D model
+
+**Still model (3D)** on the test page is one waving pose that can be dragged to turn it. It has no moves, moods or mouth shapes, so those buttons are hidden and its mouth does not move when it speaks. It cannot be chosen for calls.
+
+The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. It comes from `Elvo_Static_Developer_Package/`. After changing it there, replace `web/elvo/elvo_mascot_static.glb`.
 
 ## Files
 
@@ -216,8 +265,10 @@ The Blender character is about 2.3 MB plus 0.9 MB for three.js, loaded only when
 | `web/screens.html` | Shows the page inside a phone, tablet or laptop |
 | `web/rive/` | Rive's web player, version 2.61.0 (MIT licence) |
 | `web/blender/character3d.js` | The Blender character, with the same functions as `character.js` |
-| `web/blender/mascot.glb`, `web/blender/mascot.js` | The 3D model with its clips, and its player, copied from `Blender_Mascot_Package/app/` |
-| `web/blender/three/` | three.js, version 0.180.0 (MIT licence) |
+| `web/blender/mascot.glb`, `mascot_clips.json`, `mascot.js` | The 3D model, the list of its clips and its player, copied from `Final Blender Mascot/flask_example/static/mascot/` |
+| `web/elvo/character3d.js` | Shows the still 3D model, with the same functions as `character.js` |
+| `web/elvo/elvo_mascot_static.glb` | The still 3D model, copied from `Elvo_Static_Developer_Package/model/` |
+| `web/elvo/three/` | three.js, version 0.180.0 (MIT licence), used by both 3D characters |
 | `web/background.jpg` | The landscape behind the character |
 | `rive-source/` | The script that builds `character.riv`, and the picture layers it uses |
 
