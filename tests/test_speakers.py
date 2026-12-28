@@ -18,6 +18,7 @@ from server import is_fixed
 from speakers import FEELING, OPENXR, SPEAKERS, VISEMES, signed
 from voice import LESSONS, LINES, MAX_LETTERS, PHRASES, RECORDED, Voice, VoiceError, language_of, mouth_shapes, split_recorded
 
+WORDS = json.loads((Path(__file__).resolve().parents[1] / "web/lessons.json").read_text("utf-8"))["words"]
 KEYS = {"INWORLD_API_KEY": "secret-inworld", "INWORLD_VOICE": "", "GOOGLE_TTS_KEY": "secret-google",
         "AWS_ACCESS_KEY_ID": "AKID", "AWS_SECRET_ACCESS_KEY": "secret-aws", "AWS_REGION": ""}
 SOUND = bytes(4800)  # 0.1 seconds at 24,000 samples a second
@@ -160,6 +161,9 @@ class LessonsTest(unittest.TestCase):
     def test_lessons_and_lines(self):
         for lesson in LESSONS:
             self.assertEqual({"en", "fr", "ar"}, set(lesson["steps"]), lesson["id"])
+            for exercise in lesson.get("exercises", []):
+                self.assertIn(exercise["right"], exercise["choices"])
+                self.assertLessEqual(set(exercise["choices"]), set(WORDS))
             self.assertEqual(set(lesson["title"]), set(lesson["steps"]))
             for language, steps in lesson["steps"].items():
                 self.assertEqual([s["board"] == "" for s in steps], [False] * len(steps))
@@ -168,6 +172,8 @@ class LessonsTest(unittest.TestCase):
                     self.assertEqual(language_of(step["say"]), language)
         for name in ("hello", "invite", "waiting"):
             self.assertEqual(set(LINES[name]), {"en", "fr", "ar", "hi", "gu"})
+        for name in ("right", "retry", "finished"):
+            self.assertEqual(set(LINES[name]), {"en", "fr", "ar"})
         self.assertEqual({len(lines) for lines in LINES["waiting"].values()}, {2})
         for text in RECORDED:
             self.assertTrue(is_fixed(text))

@@ -1,18 +1,99 @@
-[
- {"id": "count", "icon": "⭐", "title": {"en": "Counting", "fr": "Compter", "ar": "العد"}, "steps": {
-  "en": [{"say": "Let's count the stars together! Look at the board.", "board": "⭐ ⭐ ⭐"}, {"say": "Touch each star once, and say one number each time.", "board": "⭐ 1   ⭐ 2   ⭐ 3"}, {"say": "The last number tells you how many there are. Three stars!", "board": "⭐⭐⭐ = 3"}, {"say": "Now you! How many apples do you see? Take your time.", "board": "🍎 🍎 🍎 🍎 🍎"}],
-  "fr": [{"say": "On compte les étoiles ensemble ! Regarde le tableau.", "board": "⭐ ⭐ ⭐"}, {"say": "Touche chaque étoile une fois, et dis un nombre à chaque fois.", "board": "⭐ 1   ⭐ 2   ⭐ 3"}, {"say": "Le dernier nombre te dit combien il y en a. Trois étoiles !", "board": "⭐⭐⭐ = 3"}, {"say": "À toi ! Combien de pommes vois-tu ? Prends ton temps.", "board": "🍎 🍎 🍎 🍎 🍎"}],
-  "ar": [{"say": "هيا نعد النجوم معًا! انظر إلى اللوح.", "board": "⭐ ⭐ ⭐"}, {"say": "المس كل نجمة مرة واحدة، وقل رقمًا في كل مرة.", "board": "⭐ 1   ⭐ 2   ⭐ 3"}, {"say": "الرقم الأخير يخبرك كم نجمة هناك. ثلاث نجوم!", "board": "⭐⭐⭐ = 3"}, {"say": "الآن دورك! كم تفاحة ترى؟ خذ وقتك.", "board": "🍎 🍎 🍎 🍎 🍎"}]}},
- {"id": "add", "icon": "➕", "title": {"en": "Adding", "fr": "Additionner", "ar": "الجمع"}, "steps": {
-  "en": [{"say": "Adding means putting things together. Here are two cats.", "board": "🐱🐱"}, {"say": "One more cat comes to play!", "board": "🐱🐱 + 🐱"}, {"say": "Count them all. Now there are three!", "board": "🐱🐱 + 🐱 = 3"}, {"say": "Your turn! How many fish are there together? Take your time.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}],
-  "fr": [{"say": "Additionner, c'est mettre des choses ensemble. Voici deux chats.", "board": "🐱🐱"}, {"say": "Un autre chat vient jouer !", "board": "🐱🐱 + 🐱"}, {"say": "Compte-les tous. Maintenant, il y en a trois !", "board": "🐱🐱 + 🐱 = 3"}, {"say": "À ton tour ! Combien de poissons y a-t-il en tout ? Prends ton temps.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}],
-  "ar": [{"say": "الجمع يعني أن نضع الأشياء معًا. هنا قطتان.", "board": "🐱🐱"}, {"say": "جاءت قطة أخرى لتلعب!", "board": "🐱🐱 + 🐱"}, {"say": "عدها كلها. الآن هناك ثلاث قطط!", "board": "🐱🐱 + 🐱 = 3"}, {"say": "دورك الآن! كم سمكة هناك معًا؟ خذ وقتك.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}]}},
- {"id": "shapes", "icon": "🔺", "title": {"en": "Shapes", "fr": "Les formes", "ar": "الأشكال"}, "steps": {
-  "en": [{"say": "Look, a circle! It is round, and it has no corners.", "board": "🔵"}, {"say": "This is a triangle. It has three sides and three corners.", "board": "🔺 3"}, {"say": "And this is a square. It has four equal sides.", "board": "🟩 4"}, {"say": "Can you find something round in your room? Go and look, I will wait!", "board": "🔵 ?"}],
-  "fr": [{"say": "Regarde, un cercle ! Il est rond et il n'a pas de coins.", "board": "🔵"}, {"say": "Voici un triangle. Il a trois côtés et trois coins.", "board": "🔺 3"}, {"say": "Et voici un carré. Il a quatre côtés égaux.", "board": "🟩 4"}, {"say": "Peux-tu trouver quelque chose de rond dans ta chambre ? Va voir, je t'attends !", "board": "🔵 ?"}],
-  "ar": [{"say": "انظر، دائرة! إنها مستديرة وليس لها زوايا.", "board": "🔵"}, {"say": "هذا مثلث. له ثلاثة أضلاع وثلاث زوايا.", "board": "🔺 3"}, {"say": "وهذا مربع. له أربعة أضلاع متساوية.", "board": "🟩 4"}, {"say": "هل تجد شيئًا مستديرًا في غرفتك؟ اذهب وابحث، سأنتظرك!", "board": "🔵 ؟"}]}},
- {"id": "colours", "icon": "🎨", "title": {"en": "Mixing colours", "fr": "Mélanger les couleurs", "ar": "مزج الألوان"}, "steps": {
-  "en": [{"say": "Colours can mix, like magic! Blue and yellow make green.", "board": "🔵 + 🟡 = 🟢"}, {"say": "Red and yellow make orange.", "board": "🔴 + 🟡 = 🟠"}, {"say": "What do red and blue make? Think about it, or try it with paint!", "board": "🔴 + 🔵 = ?"}],
-  "fr": [{"say": "Les couleurs se mélangent, comme par magie ! Le bleu et le jaune font du vert.", "board": "🔵 + 🟡 = 🟢"}, {"say": "Le rouge et le jaune font de l'orange.", "board": "🔴 + 🟡 = 🟠"}, {"say": "Que font le rouge et le bleu ? Réfléchis, ou essaie avec de la peinture !", "board": "🔴 + 🔵 = ?"}],
-  "ar": [{"say": "الألوان تمتزج مثل السحر! الأزرق والأصفر يصنعان الأخضر.", "board": "🔵 + 🟡 = 🟢"}, {"say": "الأحمر والأصفر يصنعان البرتقالي.", "board": "🔴 + 🟡 = 🟠"}, {"say": "ماذا يصنع الأحمر والأزرق؟ فكر، أو جرب بالألوان!", "board": "🔴 + 🔵 = ؟"}]}}
-]
+{
+ "words": {
+  "2": {"en": ["two"], "fr": ["deux"], "ar": ["اثنان", "اثنتان"]},
+  "3": {"en": ["three"], "fr": ["trois"], "ar": ["ثلاثة", "ثلاث"]},
+  "4": {"en": ["four"], "fr": ["quatre"], "ar": ["أربعة", "أربع", "اربعة"]},
+  "5": {"en": ["five"], "fr": ["cinq"], "ar": ["خمسة", "خمس"]},
+  "6": {"en": ["six"], "fr": ["six"], "ar": ["ستة", "ست"]},
+  "7": {"en": ["seven"], "fr": ["sept"], "ar": ["سبعة", "سبع"]},
+  "8": {"en": ["eight"], "fr": ["huit"], "ar": ["ثمانية", "ثماني"]},
+  "9": {"en": ["nine"], "fr": ["neuf"], "ar": ["تسعة", "تسع"]},
+  "10": {"en": ["ten"], "fr": ["dix"], "ar": ["عشرة", "عشر"]},
+  "🟢": {"en": ["green"], "fr": ["vert", "verte"], "ar": ["أخضر", "الأخضر"]},
+  "🟠": {"en": ["orange"], "fr": ["orange"], "ar": ["برتقالي", "البرتقالي"]},
+  "🟣": {"en": ["purple", "violet"], "fr": ["violet", "mauve"], "ar": ["بنفسجي", "البنفسجي"]}
+ },
+ "lessons": [
+  {"id": "count", "icon": "⭐", "title": {"en": "Counting", "fr": "Compter", "ar": "العد"},
+   "ask": {"en": ["count"], "fr": ["compter"], "ar": ["العد"]},
+   "steps": {
+    "en": [
+     {"say": "Let's count the stars together! Look at the board.", "board": "⭐ ⭐ ⭐"},
+     {"say": "Touch each star once, and say one number each time.", "board": "⭐ 1   ⭐ 2   ⭐ 3"},
+     {"say": "The last number tells you how many there are. Three stars!", "board": "⭐⭐⭐ = 3"},
+     {"say": "Now you! How many apples do you see? Take your time.", "board": "🍎 🍎 🍎 🍎 🍎"}],
+    "fr": [
+     {"say": "On compte les étoiles ensemble ! Regarde le tableau.", "board": "⭐ ⭐ ⭐"},
+     {"say": "Touche chaque étoile une fois, et dis un nombre à chaque fois.", "board": "⭐ 1   ⭐ 2   ⭐ 3"},
+     {"say": "Le dernier nombre te dit combien il y en a. Trois étoiles !", "board": "⭐⭐⭐ = 3"},
+     {"say": "À toi ! Combien de pommes vois-tu ? Prends ton temps.", "board": "🍎 🍎 🍎 🍎 🍎"}],
+    "ar": [
+     {"say": "هيا نعد النجوم معًا! انظر إلى اللوح.", "board": "⭐ ⭐ ⭐"},
+     {"say": "المس كل نجمة مرة واحدة، وقل رقمًا في كل مرة.", "board": "⭐ 1   ⭐ 2   ⭐ 3"},
+     {"say": "الرقم الأخير يخبرك كم نجمة هناك. ثلاث نجوم!", "board": "⭐⭐⭐ = 3"},
+     {"say": "الآن دورك! كم تفاحة ترى؟ خذ وقتك.", "board": "🍎 🍎 🍎 🍎 🍎"}]},
+   "exercises": [
+     {"board": "🍎 🍎 🍎 🍎 🍎", "choices": ["4", "5", "6"], "right": "5", "solved": "🍎 🍎 🍎 🍎 🍎 = 5"},
+     {"board": "🐸 🐸 🐸 🐸", "choices": ["3", "4", "5"], "right": "4", "solved": "🐸 🐸 🐸 🐸 = 4"},
+     {"board": "🎈 🎈 🎈 🎈 🎈 🎈 🎈", "choices": ["6", "7", "8"], "right": "7", "solved": "🎈 🎈 🎈 🎈 🎈 🎈 🎈 = 7"}]},
+  {"id": "add", "icon": "➕", "title": {"en": "Adding", "fr": "Additionner", "ar": "الجمع"},
+   "ask": {"en": ["add", "plus"], "fr": ["additionner", "addition"], "ar": ["الجمع"]},
+   "steps": {
+    "en": [
+     {"say": "Adding means putting things together. Here are two cats.", "board": "🐱🐱"},
+     {"say": "One more cat comes to play!", "board": "🐱🐱 + 🐱"},
+     {"say": "Count them all. Now there are three!", "board": "🐱🐱 + 🐱 = 3"},
+     {"say": "Your turn! How many fish are there together? Take your time.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}],
+    "fr": [
+     {"say": "Additionner, c'est mettre des choses ensemble. Voici deux chats.", "board": "🐱🐱"},
+     {"say": "Un autre chat vient jouer !", "board": "🐱🐱 + 🐱"},
+     {"say": "Compte-les tous. Maintenant, il y en a trois !", "board": "🐱🐱 + 🐱 = 3"},
+     {"say": "À ton tour ! Combien de poissons y a-t-il en tout ? Prends ton temps.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}],
+    "ar": [
+     {"say": "الجمع يعني أن نضع الأشياء معًا. هنا قطتان.", "board": "🐱🐱"},
+     {"say": "جاءت قطة أخرى لتلعب!", "board": "🐱🐱 + 🐱"},
+     {"say": "عدها كلها. الآن هناك ثلاث قطط!", "board": "🐱🐱 + 🐱 = 3"},
+     {"say": "دورك الآن! كم سمكة هناك معًا؟ خذ وقتك.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}]},
+   "exercises": [
+     {"board": "🐟🐟🐟 + 🐟🐟 = ?", "choices": ["4", "5", "6"], "right": "5", "solved": "🐟🐟🐟 + 🐟🐟 = 5"},
+     {"board": "🐟🐟 + 🐟🐟 = ?", "choices": ["3", "4", "5"], "right": "4", "solved": "🐟🐟 + 🐟🐟 = 4"},
+     {"board": "🐟🐟🐟🐟 + 🐟🐟🐟 = ?", "choices": ["6", "7", "8"], "right": "7", "solved": "🐟🐟🐟🐟 + 🐟🐟🐟 = 7"}]},
+  {"id": "shapes", "icon": "🔺", "title": {"en": "Shapes", "fr": "Les formes", "ar": "الأشكال"},
+   "ask": {"en": ["shape"], "fr": ["forme"], "ar": ["الأشكال", "أشكال"]},
+   "steps": {
+    "en": [
+     {"say": "Look, a circle! It is round, and it has no corners.", "board": "🔵"},
+     {"say": "This is a triangle. It has three sides and three corners.", "board": "🔺 3"},
+     {"say": "And this is a square. It has four equal sides.", "board": "🟩 4"},
+     {"say": "Can you find something round in your room? Go and look, I will wait!", "board": "🔵 ?"}],
+    "fr": [
+     {"say": "Regarde, un cercle ! Il est rond et il n'a pas de coins.", "board": "🔵"},
+     {"say": "Voici un triangle. Il a trois côtés et trois coins.", "board": "🔺 3"},
+     {"say": "Et voici un carré. Il a quatre côtés égaux.", "board": "🟩 4"},
+     {"say": "Peux-tu trouver quelque chose de rond dans ta chambre ? Va voir, je t'attends !", "board": "🔵 ?"}],
+    "ar": [
+     {"say": "انظر، دائرة! إنها مستديرة وليس لها زوايا.", "board": "🔵"},
+     {"say": "هذا مثلث. له ثلاثة أضلاع وثلاث زوايا.", "board": "🔺 3"},
+     {"say": "وهذا مربع. له أربعة أضلاع متساوية.", "board": "🟩 4"},
+     {"say": "هل تجد شيئًا مستديرًا في غرفتك؟ اذهب وابحث، سأنتظرك!", "board": "🔵 ؟"}]}},
+  {"id": "colours", "icon": "🎨", "title": {"en": "Mixing colours", "fr": "Mélanger les couleurs", "ar": "مزج الألوان"},
+   "ask": {"en": ["colour", "color"], "fr": ["couleur"], "ar": ["الألوان", "ألوان"]},
+   "steps": {
+    "en": [
+     {"say": "Colours can mix, like magic! Blue and yellow make green.", "board": "🔵 + 🟡 = 🟢"},
+     {"say": "Red and yellow make orange.", "board": "🔴 + 🟡 = 🟠"},
+     {"say": "What do red and blue make? Think about it, or try it with paint!", "board": "🔴 + 🔵 = ?"}],
+    "fr": [
+     {"say": "Les couleurs se mélangent, comme par magie ! Le bleu et le jaune font du vert.", "board": "🔵 + 🟡 = 🟢"},
+     {"say": "Le rouge et le jaune font de l'orange.", "board": "🔴 + 🟡 = 🟠"},
+     {"say": "Que font le rouge et le bleu ? Réfléchis, ou essaie avec de la peinture !", "board": "🔴 + 🔵 = ?"}],
+    "ar": [
+     {"say": "الألوان تمتزج مثل السحر! الأزرق والأصفر يصنعان الأخضر.", "board": "🔵 + 🟡 = 🟢"},
+     {"say": "الأحمر والأصفر يصنعان البرتقالي.", "board": "🔴 + 🟡 = 🟠"},
+     {"say": "ماذا يصنع الأحمر والأزرق؟ فكر، أو جرب بالألوان!", "board": "🔴 + 🔵 = ؟"}]},
+   "exercises": [
+     {"board": "🔴 + 🔵 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟣", "solved": "🔴 + 🔵 = 🟣"},
+     {"board": "🔵 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟢", "solved": "🔵 + 🟡 = 🟢"},
+     {"board": "🔴 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟠", "solved": "🔴 + 🟡 = 🟠"}]}
+ ]
+}

@@ -126,9 +126,21 @@ Elvo can show a short text on a board during a call. In a long silence it says a
 
 ## Lessons
 
-**Lessons** in a call opens a list. Elvo explains the chosen one in short recorded lines while the board shows it, so the explanation costs nothing however many children hear it. The last step is an exercise: Elvo then waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`). Only its answer to what the child says is made new. The child can interrupt at any time, which ends the lesson.
+Elvo teaches like a teacher at a board. **Lessons** in a call opens a list, or the child says "teach me shapes". A lesson needs no AI and no new speech:
 
-The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: every step has the words to `say` and what the `board` shows. Then run `python record.py phrases`.
+1. Elvo says the first line, which is recorded, and writes on the board.
+2. The next steps are silent: Elvo points and writes. A step stays long enough to read. ▶ goes on at once, and 🔊 reads the step aloud with a recorded line, for children who cannot read yet.
+3. The exercise is said, and the child taps an answer or says it. The page checks it, and Elvo praises or asks to try again with recorded lines. Most lessons have three exercises.
+
+| What happens | Listening | AI | New speech |
+| --- | --- | --- | --- |
+| The explanation, and a tapped answer | none | none | none |
+| A spoken answer, or asking for a lesson | paid | none | none |
+| Any other question, or an open exercise such as "find something round" | paid | paid | paid |
+
+The microphone is not used during the silent steps. The child can press **Raise hand** to ask something, and ▶ goes on with the lesson afterwards. During an exercise Elvo waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`).
+
+The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: `steps` has what Elvo would `say` and what the `board` shows, `exercises` has the answers to tap, `words` has how children say those answers, and `ask` has the words that ask for the lesson. Then run `python record.py phrases`. The steps are played by `web/lessons.js`.
 
 ## Before children use it
 
@@ -312,6 +324,7 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `speakers.py` | The list of voice services, and Inworld, Google and Amazon |
 | `phrases.json` | Praise, short lessons and safety lines, recorded once and used inside replies |
 | `web/lines.json` | The greetings, invitations and waiting lines, recorded once |
+| `web/lessons.js` | Plays the lessons and checks the answers, without the AI |
 | `web/lessons.json` | The lessons: recorded lines, and what the board shows |
 | `record.py` | Records the phrases, and makes samples to compare voices |
 | `costs.py` | Works out the cost for one child |
@@ -357,6 +370,7 @@ Rive plans to replace state machine inputs with data binding, so keep the player
 
 ```
 python -m unittest discover tests
+node tests/lessons.test.js
 ```
 
 Use `py` on Windows or `python3` on Mac and Linux. ElevenLabs and the AI services are faked in the tests, so they cost nothing.

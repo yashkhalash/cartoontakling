@@ -77,7 +77,15 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 .words{grid-row:3;max-width:min(760px,100%);text-align:center}
 .words p{margin:0 auto 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
 #board{padding:12px 24px;border:3px solid #fffaf7;border-radius:18px;background:#2f5d50;color:#fff;font:600 clamp(24px,3.4vw,40px)/1.3 Fredoka,Nunito,sans-serif;box-shadow:var(--lift)}
-#board[hidden]{display:none}
+#board{margin:0 auto 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
+#board[hidden],#board [hidden],#board-caption:empty,#choices:empty,.tools:not(:has(button:not([hidden]))){display:none}
+#board-text{animation:write .8s ease-out}@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+#board-caption{margin-top:6px;font:700 clamp(17px,1.7vw,22px)/1.35 Nunito,system-ui,sans-serif}
+#choices,.tools{display:flex;justify-content:center;gap:12px;margin-top:10px}
+#choices button{min-width:64px;min-height:56px;padding:4px 16px;border-radius:16px;background:#fffaf7;color:var(--ink);font:600 28px/1 Fredoka,Nunito,sans-serif}
+#choices button:disabled{opacity:.35;text-decoration:line-through}
+.tools button{width:48px;border-radius:99px;background:#ffffff2e;color:#fff;font-size:20px}
+@media(prefers-reduced-motion:reduce){#board-text{animation:none}}
 .words p:empty,.words:has(~.typing:not([hidden])){display:none}
 #said{padding:5px 14px;border-radius:14px;background:#6a4bc4e6;color:#fff;font-size:15px}
 #answer{padding:10px 20px;border-radius:20px;background:#fffaf7f2;font-size:clamp(18px,2.4vw,24px);line-height:1.35;font-weight:700}
@@ -325,7 +333,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
     <button type="button" class="learn" id="learn">Lessons</button>
-    <div class="words" aria-live="polite"><p id="board" dir="auto" hidden></p><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
+    <div class="words" aria-live="polite"><div id="board" hidden><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me">🔊</button><button type="button" id="next" aria-label="Next" title="Next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
@@ -358,6 +366,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 <nav class="screens" id="screens" aria-label="See Elvo on another screen"><a href="screens.html#phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></a><a href="screens.html#tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></a><a href="screens.html#laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></a></nav>
 <script src="rive/rive.js"></script>
 <script src="character.js"></script>
+<script src="lessons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

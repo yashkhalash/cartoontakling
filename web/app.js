@@ -213,12 +213,22 @@
   }
 
   // The board shows what is easier to see than to hear, such as a sum. It stays until the next one or the end of the call.
-  function board(text = '') { $('board').textContent = text; $('board').hidden = !text; }
+  function board(text = '') { lessons?.clear(); drawBoard({ text }); }
+  function drawBoard({ text = '', caption = '', aloud = false, next = false, choices = [], wrong = [] }) {
+    $('board').hidden = !text; $('board-text').textContent = text; $('board-caption').textContent = caption;
+    $('aloud').hidden = !aloud; $('next').hidden = !next;
+    $('choices').replaceChildren(...choices.map(key => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = key; b.disabled = wrong.includes(key);
+      b.onclick = () => { if (!call?.connected) return; quiet(); wakeSound(); call.silent = 0; lessons.choose(key); };
+      return b;
+    }));
+  }
 
   // Stops thinking, talking and listening.
   function quiet() {
     if (turn) { turn.abort(); turn = null; }
-    teaching = null; ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
+    lessons?.stop(); ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
   }
 
   function showHold() {
@@ -253,7 +263,7 @@
   function raiseHand() {
     if (raised) return lowerHand();
     if (!micReady()) return;
-    if (speech || turn || teaching) quiet();
+    if (speech || turn || lessons.teaching()) quiet();
     note(); wakeSound(); character.gesture('nod');
     raised = setTimeout(() => { if (!ear?.spoken) lowerHand(); }, 10000);
     $('raise').setAttribute('aria-pressed', 'true');
@@ -289,15 +299,19 @@
   async function ask(text, language) {
     text = text.trim().slice(0, 300);
     if (!text) return;
-    if (call) { call.silent = 0; call.working = false; }
+    if (call) call.silent = 0;
     quiet(); wakeSound(); bubble('child', text);
     if (meansStop(text)) return listen();
-    const messages = [...history, { role: 'user', text }].slice(-12);
-    history = messages; // kept even if the child goes on talking before the answer
+    if (lessons.hears(text)) return; // an answer that is known here, without the AI
+    const lesson = lessons.wanted(text, LESSONS, CODES[language] || navigator.language.slice(0, 2));
+    if (lesson) return startLesson(lesson);
+    const about = lessons.about(); // sent only with this question, so the chat stays short
+    const messages = [...history, ...(about ? [{ role: 'assistant', text: about }] : []), { role: 'user', text }].slice(-12);
+    history = [...history, { role: 'user', text }].slice(-12); // kept even if the child goes on talking before the answer
     const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language }), signal));
     if (!reply) return;
-    history = [...messages, { role: 'assistant', text: reply.text }];
-    bubble('friend', reply.text); setMood(reply.mood); if (reply.board) board(reply.board);
+    history = [...history, { role: 'assistant', text: reply.text }];
+    bubble('friend', reply.text); setMood(reply.mood); if (reply.board && !lessons.choosing()) board(reply.board);
     const finished = await speak(reply.text, undefined, reply.mood);
     listen();
     if (finished) smile(FUNNY.test(reply.text));
@@ -390,9 +404,8 @@
     ask(heard.text, heard.language);
   }
 
-  // ---- lessons: explained with recorded lines and the board, so an explanation costs nothing however many children hear it.
-  // The last step is an exercise. Elvo then waits quietly, and only the answer to what the child says is made new.
-  let teaching = null; // the lesson that is being explained
+  // ---- lessons, see lessons.js
+  let lessons = null;
   const language = () => CODES[tongue] || navigator.language.slice(0, 2);
   function pickLesson() {
     if (!call?.connected) return;
@@ -400,33 +413,22 @@
     $('lesson-list').replaceChildren(...LESSONS.map(lesson => {
       const b = document.createElement('button'), name = document.createElement('b');
       b.type = 'button'; b.className = 'pick'; b.dir = 'auto'; name.textContent = `${lesson.icon} ${lesson.title[language()] || lesson.title.en}`;
-      b.append(name); b.onclick = () => { $('lessons').close('picked'); teach(lesson); };
+      b.append(name); b.onclick = () => { $('lessons').close('picked'); startLesson(lesson); };
       return b;
     }));
     $('lessons').returnValue = ''; $('lessons').showModal();
   }
-  async function teach(lesson) {
+  function startLesson(lesson) {
     if (!call?.connected) return;
-    quiet(); wakeSound(); setMood('happy');
-    const mine = teaching = lesson, steps = lesson.steps[language()] || lesson.steps.en;
-    call.silent = 0; call.waits = 0; call.working = false;
-    for (const [i, step] of steps.entries()) {
-      board(step.board); bubble('friend', step.say);
-      // The AI is told what was on the board, so it can judge the answer.
-      history = [...history, { role: 'assistant', text: `${step.say} (${step.board.replace(/\s+/g, ' ')})` }].slice(-12);
-      const finished = await sayFixed(step.say);
-      if (teaching !== mine) return; // interrupted: the child wants to say something, or the call ended
-      if (!finished) { teaching = null; return listen(); }
-      if (i < steps.length - 1) await new Promise(done => setTimeout(done, 900)); // time to look at the board
-      if (teaching !== mine) return;
-    }
-    teaching = null; call.working = true; call.silent = 0; listen();
+    quiet(); wakeSound(); setMood('happy'); call.silent = 0; call.waits = 0;
+    $('said').textContent = $('answer').textContent = '';
+    lessons.teach(lesson, language());
   }
 
   // Counts the quiet time while Elvo listens, and says one of the waiting lines when it gets long.
   async function waiting() {
     call.silent += TICK;
-    if (!(call.silent >= (call.working ? WORKING : QUIET)[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
+    if (!(call.silent >= (lessons.working() ? WORKING : QUIET)[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
     const words = LINES.waiting[language()] || LINES.waiting.en;
     ear = null; setMood('happy');
     await sayFixed(words[call.waits++]); listen();
@@ -566,7 +568,7 @@
 
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
-    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0, working: false }; board();
+    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
     stayAwake();
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
     $('clock').textContent = 'Calling'; $('tongue').hidden = true;
@@ -622,7 +624,7 @@
     $('mute').setAttribute('aria-pressed', String(mic.muted));
     if (mic.muted) { lowerHand(); if (ear || holding) { ear = null; holding = null; showHold(); setMode('idle'); } } else listen();
   }
-  function interrupt() { if (call && (speech || turn || teaching)) { quiet(); listen(); } }
+  function interrupt() { if (call && (speech || turn || lessons.teaching())) { quiet(); listen(); } }
 
   function addButtons(group, names, choose) {
     for (const [name, label] of Object.entries(names)) {
@@ -693,8 +695,13 @@
 
   // RIVA_ANIMATION in .env: true is only Rive, false is only Blender. Without it, Rive is on the home page and each call asks.
   const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
-  const [LINES, LESSONS] = await Promise.all(['lines.json', 'lessons.json'].map(file => fetch(file).then(r => r.json())))
-    .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, []]);
+  const [LINES, { words: WORDS, lessons: LESSONS }] = await Promise.all(['lines.json', 'lessons.json'].map(file => fetch(file).then(r => r.json())))
+    .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, { words: {}, lessons: [] }]);
+  lessons = createLessons({
+    lines: LINES, words: WORDS, show: drawBoard, listen,
+    say: text => { ear = null; return sayFixed(text); },
+    gesture: name => { setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); },
+  });
   const only = { true: 'rive', false: 'blender' }[status.riva_animation];
   $('engine').parentElement.hidden = Boolean(only);
   try {
@@ -714,7 +721,7 @@
   $('end').onclick = endCall; $('mute').onclick = mute;
   $('type').onclick = () => typing($('typing').hidden);
   $('zoom').onclick = zoom;
-  $('learn').onclick = pickLesson; $('learn').hidden = !LESSONS.length;
+  $('learn').onclick = pickLesson; for (const name of ['aloud', 'next']) $(name).onclick = () => { if (!call?.connected) return; if (!lessons.teaching()) quiet(); wakeSound(); lessons[name](); }; $('learn').hidden = !LESSONS.length;
   $('lessons-cancel').onclick = () => $('lessons').close();
   $('lessons').onclose = () => { if ($('lessons').returnValue !== 'picked') listen(); };
   const hold = $('hold');

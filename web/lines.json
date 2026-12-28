@@ -96,5 +96,44 @@
    "શાંતિથી વિચારો. તમે તૈયાર હો ત્યારે હું અહીં જ છું!",
    "હું હજી અહીં જ છું. આગળ વધવું હોય ત્યારે બસ કંઈક બોલો!"
   ]
+ },
+ "right": {
+  "en": [
+   "Great job!",
+   "Well done!",
+   "Wow, that is right!"
+  ],
+  "fr": [
+   "Bravo !",
+   "Super travail !",
+   "Oui, c'est ça !"
+  ],
+  "ar": [
+   "أحسنت!",
+   "عمل رائع!",
+   "نعم، هذا صحيح!"
+  ]
+ },
+ "retry": {
+  "en": [
+   "Good try! Let's try again."
+  ],
+  "fr": [
+   "Bien essayé ! On recommence."
+  ],
+  "ar": [
+   "محاولة جيدة! هيا نحاول مرة أخرى."
+  ]
+ },
+ "finished": {
+  "en": [
+   "You are doing so well!"
+  ],
+  "fr": [
+   "Tu te débrouilles très bien !"
+  ],
+  "ar": [
+   "أنت تبلي بلاءً حسنًا!"
+  ]
  }
 }

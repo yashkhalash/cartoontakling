@@ -27,7 +27,7 @@ In euros, before tax, per child per month: 20 minutes a day for 30 days, 1,000 c
 Three things move these numbers most:
 
 - **Length of Elvo's answers.** We assume 68 characters a reply and four replies a minute. With long answers of 125 characters, the economical total becomes about €3.20.
-- **Share of recorded speech.** 30% is an assumption. In a first test of ten free questions it was about 14%, which makes the economical total about €2.70. About four recorded lessons in a 20-minute call would raise it to roughly 25%. The demo now counts this, so we can replace the assumption with a measurement.
+- **Share of recorded speech.** 30% is an assumption. In a first test of ten free questions it was about 14%, which makes the economical total about €2.70. Board lessons lower the cost further, because during them almost nothing is generated. If they fill 5 of the 20 minutes, the economical total falls from about €2.70 to about €2.10. The demo now counts this, so we can replace the assumption with a measurement.
 - **Volume.** Inworld advertises enterprise prices from $5 per million characters. At that price, TTS-2 would also reach about €2.35. ElevenLabs offers volume discounts, but would need to be roughly 80% below its list price to reach your target.
 
 ## Voice services compared
@@ -70,7 +70,7 @@ The cost per child stays about the same or falls a little as you grow. The demo 
 These are in a new version of the demo:
 
 - **Voice services:** ElevenLabs, Inworld, Google and Amazon can be switched with one setting. ElevenLabs and Inworld are tested live. Google and Amazon still need a first test with a real account.
-- **Lessons:** four example lessons (counting, adding, shapes and mixing colours) in English, French and Arabic. The explanation is recorded and shown on the board, so it costs nothing however many children hear it. Elvo then waits while the child does an exercise, and only its personal answer is generated. We can record your real lessons the same way.
+- **Lessons at the board:** Elvo teaches like a teacher. It opens with a recorded line, then writes and points at the board without speaking. The child taps or says the answer to an exercise, and Elvo praises or encourages with a recorded line. The explanation and tapped answers use no AI, no speech recognition and no newly generated voice, so they cost nothing however many children use them. A loudspeaker button reads a step aloud for children who cannot read yet. Four example lessons (counting, adding, shapes and mixing colours) are ready in English, French and Arabic, and yours can be added the same way.
 - **Hybrid voice:** greetings, praise, short lesson lines and safety lines are recorded once, then reused at no voice cost. Only the personal part of a reply is generated.
 - **Quiet time:** nothing is sent or charged while the child reads or thinks. Elvo says a recorded "Take your time" after 45 seconds and once more after three minutes, then waits silently. During an exercise it waits longer, two and five minutes.
 - **Visual board:** Elvo can show a sum, a word or a shape and say less aloud.
