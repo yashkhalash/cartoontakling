@@ -337,8 +337,11 @@ class Voice:
         eleven = get("ELEVEN_VOICE").strip().lower()
         if eleven not in ("true", "false", ""):
             raise ValueError("ELEVEN_VOICE must be true or false.")
-        # ELEVEN_VOICE is the simple switch. VOICE_SERVICE, with all the services, counts only when it is empty.
-        service = service or {"true": "elevenlabs", "false": "inworld-flash"}.get(eleven) or get("VOICE_SERVICE").lower() or "elevenlabs"
+        inworld = {"flash": "inworld-flash", "": "inworld-flash", "tts-2": "inworld"}.get(get("INWORLD_MODEL").strip().lower())
+        if not inworld:
+            raise ValueError("INWORLD_MODEL must be flash or tts-2.")
+        # ELEVEN_VOICE is the simple switch, and INWORLD_MODEL chooses between the two of Inworld. VOICE_SERVICE, with all the services, counts only when it is empty.
+        service = service or {"true": "elevenlabs", "false": inworld}.get(eleven) or get("VOICE_SERVICE").lower() or "elevenlabs"
         if service not in SPEAKERS:
             raise ValueError(f"VOICE_SERVICE must be one of: {', '.join(SPEAKERS)}.")
         if service.startswith("polly") and bool(get("AWS_ACCESS_KEY_ID")) != bool(get("AWS_SECRET_ACCESS_KEY")):

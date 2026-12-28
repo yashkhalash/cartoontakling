@@ -97,7 +97,7 @@ Euros for one child in a month, 20 minutes a day, 1,000 children. Run `python co
 
 ## Voice services
 
-`ELEVEN_VOICE` in `.env` is the simple switch: `true` is ElevenLabs, `false` is Inworld TTS-2 Flash, which needs `INWORLD_API_KEY`. For any other voice, leave `ELEVEN_VOICE` empty and set `VOICE_SERVICE`. Restart after a change. Listening stays with ElevenLabs or Groq.
+`ELEVEN_VOICE` in `.env` is the simple switch: `true` is ElevenLabs, `false` is Inworld, which needs `INWORLD_API_KEY`. `INWORLD_MODEL` then chooses `flash` (TTS-2 Flash, the cheapest, also when empty) or `tts-2`, which also speaks with the mood of the reply. Each has its own recordings, so run `python record.py phrases` after choosing. For any other voice, leave `ELEVEN_VOICE` empty and set `VOICE_SERVICE`. Restart after a change. Listening stays with ElevenLabs or Groq.
 
 | `VOICE_SERVICE` | Key | Notes |
 | --- | --- | --- |

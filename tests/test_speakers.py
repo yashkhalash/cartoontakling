@@ -188,7 +188,10 @@ class SettingsTest(unittest.TestCase):
         for flag, name in (("true", "elevenlabs"), ("False", "inworld-flash"), ("", "google-wavenet")):
             with patch.dict("os.environ", {"ELEVEN_VOICE": flag, "VOICE_SERVICE": "google-wavenet"}):
                 self.assertEqual(Voice.from_env(nowhere).service, name)
-        for wrong in ({"ELEVEN_VOICE": "maybe"}, {"VOICE_SERVICE": "typo"}, {"VOICE_SERVICE": "polly-neural", "AWS_SECRET_ACCESS_KEY": "x", "AWS_ACCESS_KEY_ID": ""}):
+        for model, name in (("flash", "inworld-flash"), ("TTS-2", "inworld"), ("", "inworld-flash")):
+            with patch.dict("os.environ", {"ELEVEN_VOICE": "false", "INWORLD_MODEL": model}):
+                self.assertEqual(Voice.from_env(nowhere).service, name)
+        for wrong in ({"INWORLD_MODEL": "typo"}, {"ELEVEN_VOICE": "maybe"}, {"VOICE_SERVICE": "typo"}, {"VOICE_SERVICE": "polly-neural", "AWS_SECRET_ACCESS_KEY": "x", "AWS_ACCESS_KEY_ID": ""}):
             with patch.dict("os.environ", wrong), self.assertRaises(ValueError):
                 Voice.from_env(nowhere)
 
