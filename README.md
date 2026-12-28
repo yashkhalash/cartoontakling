@@ -97,7 +97,7 @@ Euros for one child in a month, 20 minutes a day, 1,000 children. Run `python co
 
 ## Voice services
 
-Set `VOICE_SERVICE` in `.env` and restart. Listening stays with ElevenLabs or Groq.
+`ELEVEN_VOICE` in `.env` is the simple switch: `true` is ElevenLabs, `false` is Inworld TTS-2 Flash, which needs `INWORLD_API_KEY`. For any other voice, leave `ELEVEN_VOICE` empty and set `VOICE_SERVICE`. Restart after a change. Listening stays with ElevenLabs or Groq.
 
 | `VOICE_SERVICE` | Key | Notes |
 | --- | --- | --- |

@@ -329,7 +329,11 @@ class Voice:
     def from_env(cls, path=ROOT / ".env", service=None):
         values = read_env(path)
         get = lambda name: os.getenv(name) or values.get(name, "")
-        service = service or get("VOICE_SERVICE").lower() or "elevenlabs"
+        eleven = get("ELEVEN_VOICE").strip().lower()
+        if eleven not in ("true", "false", ""):
+            raise ValueError("ELEVEN_VOICE must be true or false.")
+        # ELEVEN_VOICE is the simple switch. VOICE_SERVICE, with all the services, counts only when it is empty.
+        service = service or {"true": "elevenlabs", "false": "inworld-flash"}.get(eleven) or get("VOICE_SERVICE").lower() or "elevenlabs"
         if service not in SPEAKERS:
             raise ValueError(f"VOICE_SERVICE must be one of: {', '.join(SPEAKERS)}.")
         if service.startswith("polly") and bool(get("AWS_ACCESS_KEY_ID")) != bool(get("AWS_SECRET_ACCESS_KEY")):
