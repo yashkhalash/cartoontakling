@@ -102,11 +102,11 @@ Euros for one child in a month, 20 minutes a day, 1,000 children. Run `python co
 | `VOICE_SERVICE` | Key | Notes |
 | --- | --- | --- |
 | `elevenlabs` (or empty), `elevenlabs-v4`, `elevenlabs-v4-turbo`, `elevenlabs-flash` | `ELEVENLABS_API_KEY` | Tested live in English, French and Arabic on 28 December 2026. Flash has no Gujarati |
-| `inworld`, `inworld-flash` | `INWORLD_API_KEY` | `inworld` also speaks with the mood of the reply. Choose the voice with `INWORLD_VOICE` |
+| `inworld`, `inworld-flash` | `INWORLD_API_KEY` | Tested live in English, French and Arabic on 28 December 2026. `inworld` also speaks with the mood of the reply. Choose the voice with `INWORLD_VOICE` |
 | `google-wavenet`, `google-neural2` | `GOOGLE_TTS_KEY` | Neural2 has no Arabic or Gujarati |
 | `polly-standard`, `polly-neural` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | No Gujarati. The mouth shapes are charged as a second request |
 
-Inworld, Google and Amazon were written from their documentation and tested only with faked answers. Try each with a real key before relying on it. Google's documentation does not say clearly that this service accepts API keys. Google and Amazon read any language other than French, Arabic, Hindi and Gujarati with the English voice.
+Google and Amazon were written from their documentation and tested only with faked answers. Try each with a real key before relying on it. Google's documentation does not say clearly that this service accepts API keys. Google and Amazon read any language other than French, Arabic, Hindi and Gujarati with the English voice.
 
 - **Samples:** `python record.py samples` says the same sentence with every service that has a key and writes WAV files to `samples/`.
 - **Recorded phrases:** `phrases.json` holds praise, short lessons and safety lines. The reply model is asked to use them word for word, and then only the rest of the reply is bought. Each voice has its own recordings in `fixed_lines/`. After choosing the voice, run `python record.py phrases` and commit the folder.

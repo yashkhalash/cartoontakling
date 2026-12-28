@@ -49,9 +49,9 @@ List prices on 28 December 2026. The total uses the same assumptions as above, w
 - **Amazon** charges the mouth shapes as a second request of the same length, which doubles its price.
 - **Voice quality** is best judged by ear, so we have not given scores.
 
-**Response time.** In one short test, ElevenLabs v3 Conversational and v4 Turbo started speaking about 0.2 to 0.35 seconds after the request, once connected. The first request took about 2 seconds. Inworld states 0.1 seconds for TTS-2 and 0.02 for Flash, measured inside its own servers. Google and Amazon are not tested yet. Recorded phrases do not wait for a voice service at all.
+**Response time.** In one short test, ElevenLabs v3 Conversational and v4 Turbo started speaking about 0.2 to 0.35 seconds after the request, once connected. The first request took about 2 seconds. In a similar test, both Inworld models usually started after about 0.5 seconds, and Flash sometimes took up to 1.4 seconds. Google and Amazon are not tested yet. Recorded phrases do not wait for a voice service at all.
 
-**Audio samples.** The same child-friendly sentence is ready in English, French and Arabic for four ElevenLabs models. The Inworld, Google and Amazon samples follow as soon as we have accounts with them. The tool that makes them is ready.
+**Audio samples.** The same child-friendly sentence is ready in English, French and Arabic for four ElevenLabs models and both Inworld models. The Google and Amazon samples follow as soon as we have accounts with them. The tool that makes them is ready.
 
 ## Growing to 100,000 children
 
@@ -69,7 +69,7 @@ The cost per child stays about the same or falls a little as you grow. The demo 
 
 These are in a new version of the demo:
 
-- **Voice services:** ElevenLabs, Inworld, Google and Amazon can be switched with one setting. ElevenLabs is tested live. The others still need a first test with a real account.
+- **Voice services:** ElevenLabs, Inworld, Google and Amazon can be switched with one setting. ElevenLabs and Inworld are tested live. Google and Amazon still need a first test with a real account.
 - **Hybrid voice:** praise, short lesson lines and safety lines are recorded once, then reused at no voice cost. Only the personal part of a reply is generated.
 - **Quiet time:** nothing is sent or charged while the child reads or thinks. Elvo says a recorded "Take your time" after 45 seconds and once more after three minutes, then waits silently.
 - **Visual board:** Elvo can show a sum, a word or a shape and say less aloud.
@@ -105,7 +105,7 @@ No filter is perfect, so we also recommend testing with adults first and a way f
 
 ## Next steps
 
-1. We open the Inworld, Google and Amazon accounts and send you the remaining samples.
+1. We open the Google and Amazon accounts and send you the remaining samples.
 2. You choose one or two voices by ear.
 3. We run a one-week pilot with adults to measure the real cost and the recorded share.
 4. We request the permissions above, and enterprise prices from Inworld and ElevenLabs.
