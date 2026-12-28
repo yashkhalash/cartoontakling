@@ -27,7 +27,8 @@ LANGUAGES = {
 }
 # Short Hindi and Gujarati are easily taken for another language. When the first answer is in doubt, both are tried,
 # and the one that fits the sound best wins. The scores are average log probabilities: 0 is certain.
-TRY = {"hi": ("Hindi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI")}  # name and script
+TRY = {"hi": ("Hindi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI"), "fr": ("French", None), "ar": ("Arabic", "ARABIC")}  # name and script
+DEFAULT = ("en", "hi", "gu")  # the languages of the app when APP_LANGUAGES is empty
 SURE = -0.15  # a first answer below this is in doubt
 SAME = 0.2  # a doubtful answer in the language the child spoke before gets this much extra
 KINDS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3"}
@@ -55,7 +56,12 @@ def is_speech(part):
 
 
 class Ears:
-    def __init__(self, key="", send=open_url, scribe_key="", clock=time.monotonic):
+    def __init__(self, key="", send=open_url, scribe_key="", clock=time.monotonic, languages=DEFAULT):
+        """languages: with one, the listening service is told it, which is surest and never asked twice."""
+        if not languages or set(languages) - {"en", *TRY}:
+            raise ValueError(f"APP_LANGUAGES must be a list of: {', '.join(['en', *TRY])}.")
+        self.only = languages[0] if len(languages) == 1 else None
+        self.tries = {} if self.only else {code: TRY[code] for code in languages if code in TRY}
         self.key, self.send, self.scribe_key, self.clock = key, send, scribe_key, clock
         self.resting = 0  # when to try Scribe again after a failure
 
@@ -78,13 +84,13 @@ class Ears:
     # ---- ElevenLabs Scribe
 
     def _scribe(self, sound, kind, before):
-        first = self._ask_scribe(sound, kind)
+        first = self._ask_scribe(sound, kind, self.only)
         text, language, score, share = first
-        if text and (score < SURE or share < 0.9 and language != "English"):
-            with ThreadPoolExecutor(len(TRY)) as pool:
-                others = list(pool.map(lambda code: self._try(sound, kind, code), TRY))
+        if text and self.tries and (score < SURE or share < 0.9 and language != "English"):
+            with ThreadPoolExecutor(len(self.tries)) as pool:
+                others = list(pool.map(lambda code: self._try(sound, kind, code), self.tries))
             # An answer in another script than the one asked for did not fit. English words in it are normal.
-            choices = [first] + [(other[0], name, *other[2:]) for (name, script), other in zip(TRY.values(), others) if other and scripts(other[0]) == {script}]
+            choices = [first] + [(other[0], name, *other[2:]) for (name, script), other in zip(self.tries.values(), others) if other and other[0] and scripts(other[0]) == ({script} if script else set())]
             text, language, *_ = max(choices, key=lambda choice: choice[2] + (SAME if choice[1] == before else 0))
         if INVENTED.search(text):
             text = ""
@@ -125,7 +131,7 @@ class Ears:
     # ---- Whisper on Groq
 
     def _whisper(self, sound, kind):
-        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"}, f"speech.{KINDS[kind]}", sound, kind)
+        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"} | ({"language": self.only} if self.only else {}), f"speech.{KINDS[kind]}", sound, kind)
         try:
             request = Request(API, body, {
                 "Content-Type": content_type, "Authorization": f"Bearer {self.key}", "User-Agent": "cartoon-chat/1.0",

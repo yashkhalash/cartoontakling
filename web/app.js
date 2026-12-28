@@ -14,6 +14,8 @@
   let character, tourTimer = null;
   const HELLO = {
     en: "Hi friend! I'm Elvo, your computer cartoon buddy. What shall we talk about?",
+    fr: 'Coucou ! Je suis Elvo, ta copine de dessin animé dans l’ordinateur. De quoi veux-tu parler ?',
+    ar: 'مرحبًا يا صديقي! أنا إلفو، صديقتك الكرتونية في الكمبيوتر. عن ماذا نتحدث؟',
     hi: 'नमस्ते दोस्त! मैं एल्वो हूँ, तुम्हारी कंप्यूटर वाली कार्टून दोस्त। हम क्या बात करें?',
     gu: 'કેમ છો મિત્ર! હું એલ્વો છું, તમારી કમ્પ્યુટરવાળી કાર્ટૂન દોસ્ત. આપણે શું વાત કરીએ?',
   };
@@ -24,6 +26,12 @@
       "Let's play! Can you roar like a lion? One, two, three, roar!", "What is a cat's favourite colour? Purr-ple, just like me! Haha!", 'Guess what! An octopus has three hearts. Wow!',
       'I love animals, stories and funny jokes! Tap the purple button and pick one!', 'Can you jump like a frog? Hop, hop, hop!', "Let's count together! One, two, three, four, five! Hooray!",
       "Did you know? A giraffe's tongue is purple, almost like me!", "I'm here when you want to talk. Just tap the big purple button!"],
+    fr: ['Coucou ! Je suis Elvo. Je suis si contente de te voir !', 'On discute ensemble ? Touche le grand bouton violet pour m’appeler !', 'On joue ? Rugis comme un lion ! Un, deux, trois, rugis !',
+      'Devine quoi ! Une pieuvre a trois cœurs. Waouh !', 'Sais-tu sauter comme une grenouille ? Hop, hop, hop !', 'On compte ensemble ! Un, deux, trois, quatre, cinq ! Hourra !',
+      'Je suis là quand tu veux parler. Touche le grand bouton violet !'],
+    ar: ['مرحبًا! أنا إلفو. أنا سعيدة جدًا برؤيتك!', 'هيا نتحدث معًا! اضغط على الزر البنفسجي الكبير لتتصل بي!', 'هيا نلعب! ازأر مثل الأسد! واحد، اثنان، ثلاثة، ازأر!',
+      'هل تعلم؟ للأخطبوط ثلاثة قلوب. يا للعجب!', 'هل تستطيع القفز مثل الضفدع؟ هوب، هوب، هوب!', 'هيا نعد معًا! واحد، اثنان، ثلاثة، أربعة، خمسة! رائع!',
+      'أنا هنا عندما تريد أن تتحدث. اضغط على الزر البنفسجي الكبير!'],
     hi: ['नमस्ते! मैं एल्वो हूँ। तुम्हें देखकर बहुत खुशी हुई!', 'चुटकुला सुनो! हाथी ने लाल मोज़े क्यों पहने? क्योंकि नीले मोज़े धुलने गए थे! हाहा!', 'चलो बातें करते हैं! मुझे कॉल करने के लिए बड़ा बैंगनी बटन दबाओ!',
       'चलो खेलते हैं! शेर की तरह दहाड़ो! एक, दो, तीन, दहाड़!', 'बिल्ली का सबसे पसंदीदा दिन कौन सा है? म्याऊँ-वार! हाहा!', 'पता है? ऑक्टोपस के तीन दिल होते हैं। अरे वाह!',
       'मुझे जानवर, कहानियाँ और चुटकुले पसंद हैं! बैंगनी बटन दबाओ और एक चुनो!', 'मेंढक की तरह कूदो! टर्र, टर्र, टर्र!', 'चलो साथ में गिनते हैं! एक, दो, तीन, चार, पाँच! शाबाश!',
@@ -33,6 +41,17 @@
       'મને પ્રાણીઓ, વાર્તાઓ અને જોક્સ ગમે છે! જાંબલી બટન દબાવો અને એક પસંદ કરો!', 'દેડકાની જેમ કૂદો! ડ્રાઉં, ડ્રાઉં, ડ્રાઉં!', 'ચાલો સાથે ગણીએ! એક, બે, ત્રણ, ચાર, પાંચ! શાબાશ!',
       'ખબર છે? જિરાફની જીભ જાંબલી હોય છે, લગભગ મારા જેવી!', 'વાત કરવાનું મન થાય ત્યારે હું અહીં જ છું. બસ મોટું જાંબલી બટન દબાવો!'],
   };
+  // Said when the child is quiet for a while in a call, because it may be reading or thinking. Twice at most, then Elvo waits
+  // silently. Quiet time costs nothing: no sound is sent anywhere until the child speaks, and these lines are recorded.
+  const WAITING = {
+    en: ['Take your time. I am right here when you are ready!', 'I am still here. Just say something when you want to go on!'],
+    fr: ['Prends ton temps. Je suis là quand tu es prêt !', 'Je suis toujours là. Parle-moi quand tu veux continuer !'],
+    ar: ['خذ وقتك. أنا هنا عندما تكون مستعدًا!', 'ما زلت هنا. تحدث معي عندما تريد أن نكمل!'],
+    hi: ['आराम से सोचो। जब तैयार हो, मैं यहीं हूँ!', 'मैं अभी भी यहीं हूँ। जब आगे बढ़ना हो, बस कुछ बोलो!'],
+    gu: ['શાંતિથી વિચારો. તમે તૈયાર હો ત્યારે હું અહીં જ છું!', 'હું હજી અહીં જ છું. આગળ વધવું હોય ત્યારે બસ કંઈક બોલો!'],
+  };
+  const QUIET = [45000, 180000]; // milliseconds without a word before each of the two lines
+  const CODES = { English: 'en', French: 'fr', Arabic: 'ar', Hindi: 'hi', Gujarati: 'gu' };
   const RESTS = [5, 12, 25]; // seconds of quiet after a line: the first time through the list, the second, and later
   let sound = null, speech = null, resting = ''; // audio player, the line being fetched or played, the note between lines
 
@@ -52,7 +71,7 @@
 
   // A big smile now and then while Elvo rests or listens, and after talking. After a joke it is a laugh.
   // Never when the talk is about something sad, and not among the test buttons.
-  const FUNNY = /haha|हाहा|હાહા/iu;
+  const FUNNY = /haha|هاها|हाहा|હાહા/iu;
   let smiling = false, smileTimer = null;
   function smileLater() { smileTimer = setTimeout(smile, 4000 + Math.random() * 4000); }
   function smile(laugh = false) {
@@ -125,8 +144,8 @@
   async function decode({ audio, format }) {
     const { buffer } = Uint8Array.from(atob(audio), c => c.charCodeAt(0));
     if (format === 'file') return sound.decodeAudioData(buffer);
-    const samples = Float32Array.from(new Int16Array(buffer), x => x / 32768); // pcm_24000
-    const result = sound.createBuffer(1, samples.length, 24000);
+    const samples = Float32Array.from(new Int16Array(buffer), x => x / 32768); // such as pcm_24000
+    const result = sound.createBuffer(1, samples.length, Number(format.split('_')[1]));
     result.copyToChannel(samples, 0);
     return result;
   }
@@ -142,12 +161,12 @@
   // Says the text. Gives true when it was said to the end, false when it was stopped or failed.
   // `kept`: an empty list is filled with the sound, and a full one is played again without asking the server.
   // The server also keeps these lines, so ElevenLabs is asked only once for all visits.
-  function speak(text, kept) {
-    return new Promise(done => { say(text, done, kept); });
+  function speak(text, kept, mood) {
+    return new Promise(done => { say(text, done, kept, mood); });
   }
-  async function* fetchSpeech(text, signal, keep) {
+  async function* fetchSpeech(text, signal, keep, mood) {
     const reply = await fetch('api/speak', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, keep }), signal,
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, keep, mood }), signal,
     }).catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
     if (!reply.ok) throw new Error((await reply.json()).error);
     for await (const part of lines(reply.body)) {
@@ -155,7 +174,7 @@
       yield { audio: await decode(part), mouths: part.mouths };
     }
   }
-  async function say(text, done, kept) {
+  async function say(text, done, kept, mood) {
     stopTour(); stopSpeech(); setMode(call ? 'thinking' : 'idle');
     const mine = speech = { request: new AbortController(), sources: [], done };
     $('speak').disabled = true; $('stop').disabled = false;
@@ -166,7 +185,7 @@
       let mouths = [], begin = 0, next = 0, playing = 0, complete = false;
       const finish = () => { if (speech === mine && complete && !playing) stopSpeech(true); };
       const parts = [];
-      for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal, Boolean(kept))) {
+      for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal, Boolean(kept), mood)) {
         if (speech !== mine) return;
         const { audio } = part; mouths = part.mouths; parts.push(part);
         const source = sound.createBufferSource();
@@ -202,7 +221,7 @@
   let echo = 0; // how loud the character was just now
 
   // "Stop" in the languages we know. It ends the talking, and gets no answer. Other languages go to the AI.
-  const STOP = new Set(('stop stopp wait quiet enough hush shush shh pause shut halt para basta silencio arrête ' +
+  const STOP = new Set(('stop stopp wait quiet enough hush shush shh pause shut halt para basta silencio arrête arrêtez chut قف توقف توقفي كفى اسكت اسكتي ' +
     'रुको रुक रुकिए रुकिये बस चुप ठहरो स्टॉप બસ રોકો રોકાઓ થોભો ચૂપ ઊભા ઉભા સ્ટોપ').split(' '));
   const POLITE = new Set(('please talking now it ok okay hey be up just a moment minute no por favor ' +
     'जाओ जाइए करो हो अब प्लीज़ प्लीज જાઓ રહો થાઓ કરો હવે પ્લીઝ').split(' '));
@@ -220,11 +239,14 @@
 
   function bubble(who, text) {
     const p = document.createElement('p');
-    p.className = who; p.textContent = text;
+    p.className = who; p.dir = 'auto'; p.textContent = text;
     $('log').append(p); $('log').scrollTop = $('log').scrollHeight;
     $(who === 'child' ? 'said' : 'answer').textContent = text;
     if (who === 'child') $('answer').textContent = '';
   }
+
+  // The board shows what is easier to see than to hear, such as a sum. It stays until the next one or the end of the call.
+  function board(text = '') { $('board').textContent = text; $('board').hidden = !text; }
 
   // Stops thinking, talking and listening.
   function quiet() {
@@ -300,6 +322,7 @@
   async function ask(text, language) {
     text = text.trim().slice(0, 300);
     if (!text) return;
+    if (call) call.silent = 0;
     quiet(); wakeSound(); bubble('child', text);
     if (meansStop(text)) return listen();
     const messages = [...history, { role: 'user', text }].slice(-12);
@@ -307,8 +330,8 @@
     const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language }), signal));
     if (!reply) return;
     history = [...messages, { role: 'assistant', text: reply.text }];
-    bubble('friend', reply.text); setMood(reply.mood);
-    const finished = await speak(reply.text);
+    bubble('friend', reply.text); setMood(reply.mood); if (reply.board) board(reply.board);
+    const finished = await speak(reply.text, undefined, reply.mood);
     listen();
     if (finished) smile(FUNNY.test(reply.text));
   }
@@ -400,6 +423,15 @@
     ask(heard.text, heard.language);
   }
 
+  // Counts the quiet time while Elvo listens, and says one of the waiting lines when it gets long.
+  async function waiting() {
+    call.silent += TICK;
+    if (!(call.silent >= QUIET[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
+    const words = WAITING[CODES[tongue] || navigator.language.slice(0, 2)] || WAITING.en;
+    ear = null; setMood('happy');
+    await sayFixed(words[call.waits++]); listen();
+  }
+
   // Watches the microphone and moves the sound meters.
   function tick() {
     const voice = speech?.sources.length ? loudness(voiceMeter) : 0;
@@ -420,7 +452,7 @@
     const enough = ear.spoken >= SPEECH;
     if (enough && (ear.quiet >= PAUSE || ear.age >= LONGEST)) { const mine = ear; ear = null; return hear(mine); }
     if (!enough && ear.quiet >= PAUSE) ear.spoken = 0; // a click or a bump
-    if (!ear.spoken) ear.age = 0;
+    if (!ear.spoken) { ear.age = 0; if (!raised) waiting(); }
   }
 
   async function openMic(current) {
@@ -534,11 +566,11 @@
 
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
-    const mine = call = { connected: false, seconds: 0 };
+    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
     stayAwake();
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
     $('clock').textContent = 'Calling'; $('tongue').hidden = true;
-    tongue = { hi: 'Hindi', gu: 'Gujarati' }[navigator.language.slice(0, 2)] || ''; // the language of the hello
+    tongue = { fr: 'French', ar: 'Arabic', hi: 'Hindi', gu: 'Gujarati' }[navigator.language.slice(0, 2)] || ''; // the language of the hello
     setMode('idle'); setMood('happy'); startRinging();
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
@@ -574,7 +606,7 @@
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
-    typing(false); history = []; show('home'); invite(8);
+    typing(false); board(); history = []; show('home'); invite(8);
   }
 
   function zoom() {
@@ -689,8 +721,14 @@
   $('raise').onclick = raiseHand;
   $('hush').onclick = $('character').onclick = $('mascot').onclick = interrupt;
   $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
-  if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); }; // the link may be left out of the page
+  if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); spent(); }; // the link may be left out of the page
   $('close-controls').onclick = () => { stopTour(); quiet(); useEngine(only || 'rive'); note(); show('home'); invite(8); };
+
+  // How much of the voice came from recordings, which is what decides the cost.
+  async function spent() {
+    const { letters } = await fetch('api/status').then(r => r.json()).catch(() => ({}));
+    if (letters) $('letters').textContent = `Voice since the server started: ${letters.bought} letters bought, ${letters.recorded} from recordings.`;
+  }
 
   const quietly = choose => name => { stopSpeech(); choose(name); };
   addButtons('mode', MODES, quietly(setMode)); addButtons('mood', MOODS, setMood); addButtons('mouth', MOUTHS, quietly(setMouth));
@@ -701,7 +739,7 @@
   $('stop').onclick = () => stopSpeech();
   $('text').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!speech) $('say').requestSubmit(); } };
   setMode('idle'); setMood('happy');
-  const missing = [status.demo && 'ElevenLabs', status.chat_demo && 'OpenAI'].filter(Boolean);
+  const missing = [status.demo && (status.voice || 'ElevenLabs'), status.chat_demo && 'OpenAI'].filter(Boolean);
   if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
   if (!speech && !$('note').textContent) note();
   addEventListener('click', firstClick);

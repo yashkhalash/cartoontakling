@@ -80,6 +80,7 @@ class LanguageTest(unittest.TestCase):
         for text, language in {
             "नमस्ते, आप कैसे हैं?": "hi", "કેમ છો, મિત્ર?": "gu", "Hello there": None, "¿Cómo estás?": None,
             "मेरा नाम Lily है": "hi", "Say નમસ્તે to everyone": None, "123": None,
+            "مرحبا يا صديقي": "ar", "آپ کیسے ہیں": None, "Bonjour": None,
         }.items():
             with self.subTest(text):
                 self.assertEqual(detect_language(text), language)
@@ -366,7 +367,7 @@ class ApiTest(VoiceCase):
         with urlopen(self.address + "/api/status") as reply:
             status = json.load(reply)
             self.assertIn(status.pop("riva_animation"), (True, False, None))  # from this computer's .env
-            self.assertEqual(status, {"demo": True, "chat_demo": True, "max": 300})
+            self.assertEqual(status, {"demo": True, "chat_demo": True, "max": 300, "voice": "ElevenLabs", "letters": {"bought": 0, "recorded": 0}})
         for path in ("/.env", "/../.env", "/%2e%2e/.env.example", "/../voice.py"):
             with self.subTest(path), self.assertRaises(HTTPError) as caught:
                 urlopen(self.address + path)

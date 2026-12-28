@@ -76,6 +76,8 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 .you b{position:absolute;bottom:5px;font-size:13px}
 .words{grid-row:3;max-width:min(760px,100%);text-align:center}
 .words p{margin:0 auto 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
+#board{padding:12px 24px;border:3px solid #fffaf7;border-radius:18px;background:#2f5d50;color:#fff;font:600 clamp(24px,3.4vw,40px)/1.3 Fredoka,Nunito,sans-serif;box-shadow:var(--lift)}
+#board[hidden]{display:none}
 .words p:empty,.words:has(~.typing:not([hidden])){display:none}
 #said{padding:5px 14px;border-radius:14px;background:#6a4bc4e6;color:#fff;font-size:15px}
 #answer{padding:10px 20px;border-radius:20px;background:#fffaf7f2;font-size:clamp(18px,2.4vw,24px);line-height:1.35;font-weight:700}
@@ -270,7 +272,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <canvas id="mascot" role="img" aria-label="Elvo in 3D, a lilac character with the letter e on each palm" hidden></canvas>
     <canvas id="elvo3d" role="img" aria-label="Elvo in 3D, a lilac character waving, with the letter e on each palm" hidden></canvas>
     <p class="state" id="state" role="status">Waking up</p>
-    <p class="invite" id="invite" aria-live="polite"></p>
+    <p class="invite" id="invite" dir="auto" aria-live="polite"></p>
   </div>
   <section class="talk" aria-label="Chat and controls">
     <h1>Meet Elvo</h1>
@@ -301,6 +303,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
         <button type="button" id="stop" disabled>Stop</button>
       </div>
     </form>
+    <p class="small" id="letters"></p>
     <div class="row main moves">
       <button type="button" id="show" aria-pressed="false">Play all moves</button>
     </div>
@@ -317,7 +320,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <header><b>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><span id="tongue" hidden></span></header>
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
-    <div class="words" aria-live="polite"><p id="said"></p><p id="answer"></p></div>
+    <div class="words" aria-live="polite"><p id="board" dir="auto" hidden></p><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>

@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from brain import DEMO, SERVICES, UNSURE, Brain, clean, mixed_scripts, mood_of
+from brain import DEMO, HELP, MODERATION, SERVICES, UNSURE, Brain, board_of, clean, mixed_scripts, mood_of
 from server import make_server
 from voice import MAX_LETTERS, VoiceError
 
@@ -19,13 +19,23 @@ KEY = "secret-groq-key"
 SAFE, UNSAFE = '{"safe": true}', '{"safe": false}'
 
 
+def verdict(*kinds):
+    """What OpenAI's moderation says about one text."""
+    names = ("harassment", "illicit", "self-harm", "self-harm/intent", "sexual", "violence")
+    return {"flagged": bool(kinds), "categories": {name: name in kinds for name in names}}
+
+
 class FakeAI:
     """Stands in for urlopen. Each answer is the text to reply with, an exception, or (status, headers)."""
 
     def __init__(self, *answers):
-        self.answers, self.requests = list(answers), []
+        self.answers, self.requests, self.moderations = list(answers), [], []
+        self.results = [verdict(), verdict()]
 
     def __call__(self, request, timeout):
+        if request.full_url == MODERATION:  # asked beside the check, so it has answers of its own
+            self.moderations.append(request)
+            return io.BytesIO(json.dumps({"results": self.results}).encode())
         self.requests.append(request)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
@@ -36,6 +46,45 @@ class FakeAI:
 
     def body(self, index):
         return json.loads(self.requests[index].data)
+
+
+class SafetyTest(unittest.TestCase):
+    def ask(self, *answers, child="Hi", results=None, key="openai-key", **settings):
+        self.fake = FakeAI(*answers)
+        self.fake.results = results or self.fake.results
+        return Brain({"GROQ_API_KEY": KEY, "OPENAI_API_KEY": key}, self.fake, **settings).reply(said(child))
+
+    def test_a_child_in_danger_gets_the_help_line(self):
+        for kind in ("self-harm/intent", "sexual", "violence"):
+            reply = self.ask("Let's sing!", SAFE, results=[verdict(kind), verdict()])
+            self.assertEqual(reply, {"text": HELP["en"], "mood": "caring"})
+        self.assertEqual(self.ask("Let's be kind!", SAFE, results=[verdict("harassment"), verdict()])["text"], "Let's be kind!")
+
+    def test_a_flagged_answer_is_never_said(self):
+        self.assertEqual(self.ask("Bad", SAFE, results=[verdict(), verdict("violence")])["text"], UNSURE["en"])
+
+    def test_without_moderation_the_check_still_decides(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.ask("Hello!", SAFE, results=["broken"])["text"], "Hello!")
+            self.assertEqual(self.ask("Bad", UNSAFE, results=["broken"])["text"], UNSURE["en"])
+        self.ask("Hello!", SAFE, key="")
+        self.assertEqual(self.fake.moderations, [])
+
+    def test_age_and_topics(self):
+        self.ask("Hello!", SAFE, age="3-5", blocked="war, , Santa")
+        for request in self.fake.requests:  # both the writer and the checker are told
+            rules = json.loads(request.data)["messages"][0]["content"]
+            self.assertIn("war, Santa", rules)
+            self.assertRegex(rules, "3 to 5|3-5")
+        with self.assertRaises(ValueError):
+            Brain(age="99")
+
+    def test_board(self):
+        reply = self.ask("[happy] That is three! [board: 🍎🍎 + 🍎 = 3 <b>]", SAFE)
+        self.assertEqual(reply, {"text": "That is three!", "mood": "happy", "board": "🍎🍎 + 🍎 = 3 b"})
+        self.assertIn("🍎", self.fake.body(1)["messages"][1]["content"])  # it is checked too
+        self.assertEqual(board_of("Hello"), "")
+        self.assertLessEqual(len(board_of(f"[board: {'a' * 500}]")), 80)
 
 
 class TextBrain(Brain):
@@ -70,7 +119,7 @@ class BrainTest(unittest.TestCase):
     def test_unsafe_or_unclear_check_gives_the_fixed_line(self):
         for verdict in (UNSAFE, "", "yes", "[]", '{"safe": "true"}'):
             with self.subTest(verdict):
-                self.assertEqual(self.brain("Something bad", verdict).text(said("Hi")), UNSURE[None])
+                self.assertEqual(self.brain("Something bad", verdict).text(said("Hi")), UNSURE["en"])
         self.assertEqual(self.brain("x", UNSAFE).text(said("नमस्ते")), UNSURE["hi"])
         self.assertEqual(self.brain("x", UNSAFE).text(said("કેમ છો")), UNSURE["gu"])
 
@@ -80,7 +129,7 @@ class BrainTest(unittest.TestCase):
 
     def test_wrong_script_or_empty_is_tried_once_more(self):
         self.assertEqual(self.brain("સપનું見る", "સપનું જુઓ", SAFE).text(said("કેમ છો")), "સપનું જુઓ")
-        self.assertEqual(self.brain("", "").text(said("Hi")), UNSURE[None])
+        self.assertEqual(self.brain("", "").text(said("Hi")), UNSURE["en"])
 
     def test_clean(self):
         self.assertEqual(clean("**Hi!** 😀 [giggles] `one`\n two"), "Hi! one two")
@@ -159,7 +208,7 @@ class BrainTest(unittest.TestCase):
         self.assertEqual(keys, [f"Bearer {KEY}", "Bearer gemini-key", "Bearer router-key", "Bearer router-key"])
 
     def test_check_is_never_skipped_when_a_service_fails(self):
-        self.assertEqual(self.all_three("Bad words", (429, {}), UNSAFE).text(said("Hi")), UNSURE[None])
+        self.assertEqual(self.all_three("Bad words", (429, {}), UNSAFE).text(said("Hi")), UNSURE["en"])
         self.assertEqual(self.hosts(), ["groq", "groq", "googleapis"])
 
     def test_failed_service_rests_then_is_first_again(self):
@@ -193,7 +242,7 @@ class BrainTest(unittest.TestCase):
 
     def test_demo(self):
         brain = self.brain(key="")
-        self.assertEqual([brain.text(said(t)) for t in ("Hi", "नमस्ते", "કેમ છો")], list(DEMO.values()))
+        self.assertEqual([brain.text(said(t)) for t in ("Hi", "Bonjour", "مرحبا", "नमस्ते", "કેમ છો")], list(DEMO.values()))
         self.assertEqual(self.fake.requests, [])
 
     def test_api(self):

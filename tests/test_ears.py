@@ -74,7 +74,7 @@ class EarsTest(unittest.TestCase):
         def send(request, timeout):
             if "groq" in request.full_url:
                 return io.BytesIO(b'{"text": "from groq", "language": "english"}')
-            code = next((c for c in ("hi", "gu") if f'name="language_code"\r\n\r\n{c}\r\n'.encode() in request.data), None)
+            code = next((c for c in ("hi", "gu", "fr", "ar") if f'name="language_code"\r\n\r\n{c}\r\n'.encode() in request.data), None)
             self.codes.append(code)
             if isinstance(answers[code], Exception):
                 raise answers[code]
@@ -107,6 +107,19 @@ class EarsTest(unittest.TestCase):
         self.assertEqual(self.scribe(joke).hear(b"x", "audio/wav")["text"], "Joke સાંભળો")
         other_script = {None: ("みんな", "jpn", -0.5, 1), "hi": ("みんな", "hin", -0.1, 1), "gu": VoiceError("x")}
         self.assertEqual(self.scribe(other_script).hear(b"x", "audio/wav")["language"], "Japanese")
+
+    def test_the_languages_of_the_app(self):
+        doubt = {None: ("shu cran", "eng", -0.6, 0.5), "fr": ("chou cran", "fra", -0.5, 1), "ar": ("شكرا", "ara", -0.1, 1)}
+        ears = self.scribe(doubt)
+        ears.tries = Ears(languages=("en", "fr", "ar")).tries
+        self.assertEqual(ears.hear(b"x", "audio/wav"), {"text": "شكرا", "language": "Arabic"})
+        self.assertEqual(sorted(self.codes, key=str), [None, "ar", "fr"])
+        one = self.scribe({"fr": ("bonjour", "fra", -0.9, 1)})
+        one.only, one.tries = "fr", Ears(languages=("fr",)).tries
+        self.assertEqual(one.hear(b"x", "audio/wav")["text"], "bonjour")
+        self.assertEqual(self.codes, ["fr"])  # told the language, and never asked twice
+        with self.assertRaises(ValueError):
+            Ears(languages=("en", "xx"))
 
     def test_groq_listens_when_scribe_fails(self):
         self.now = 0

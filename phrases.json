@@ -1,0 +1,30 @@
+{
+  "praise": {
+    "en": ["Great job!", "Well done!", "Wow, that is right!", "Good try! Let's try again.", "What a great question!", "I love that!", "Let's find out together!", "You are doing so well!"],
+    "fr": ["Bravo !", "Super travail !", "Oui, c'est ça !", "Bien essayé ! On recommence.", "Quelle bonne question !", "J'adore ça !", "On va le découvrir ensemble !", "Tu te débrouilles très bien !"],
+    "ar": ["أحسنت!", "عمل رائع!", "نعم، هذا صحيح!", "محاولة جيدة! هيا نحاول مرة أخرى.", "يا له من سؤال جميل!", "أحب هذا!", "هيا نكتشف ذلك معًا!", "أنت تبلي بلاءً حسنًا!"],
+    "hi": ["शाबाश!", "बहुत बढ़िया!", "वाह, यह सही है!", "अच्छी कोशिश! चलो फिर से करते हैं।", "कितना अच्छा सवाल!", "चलो साथ में पता करते हैं!"],
+    "gu": ["શાબાશ!", "બહુ સરસ!", "વાહ, આ સાચું છે!", "સારો પ્રયત્ન! ચાલો ફરી કરીએ.", "કેટલો સરસ સવાલ!", "ચાલો સાથે શોધીએ!"]
+  },
+  "lessons": {
+    "en": ["Blue and yellow together make green.", "A triangle has three sides.", "Plants need water, air and light to grow.", "Adding means putting things together."],
+    "fr": ["Le bleu et le jaune ensemble font du vert.", "Un triangle a trois côtés.", "Les plantes ont besoin d'eau, d'air et de lumière pour grandir.", "Additionner, c'est mettre des choses ensemble."],
+    "ar": ["الأزرق والأصفر معًا يصنعان الأخضر.", "للمثلث ثلاثة أضلاع.", "تحتاج النباتات إلى الماء والهواء والضوء لتنمو.", "الجمع يعني أن نضع الأشياء معًا."],
+    "hi": ["नीला और पीला मिलकर हरा बनाते हैं।", "त्रिभुज की तीन भुजाएँ होती हैं।"],
+    "gu": ["વાદળી અને પીળો મળીને લીલો બને છે.", "ત્રિકોણને ત્રણ બાજુ હોય છે."]
+  },
+  "unsure": {
+    "en": ["Hmm, I'm not sure about that one. Please ask a grown-up you trust. Shall we talk about animals?"],
+    "fr": ["Hmm, je ne suis pas sûre. Demande à un adulte en qui tu as confiance. On parle des animaux ?"],
+    "ar": ["لست متأكدة من ذلك. اسأل شخصًا كبيرًا تثق به. هل نتحدث عن الحيوانات؟"],
+    "hi": ["हम्म, यह मुझे ठीक से नहीं पता। किसी भरोसेमंद बड़े से पूछो। क्या हम जानवरों की बात करें?"],
+    "gu": ["હમ્મ, આ મને બરાબર ખબર નથી. તમને ભરોસો હોય એવા મોટા વ્યક્તિને પૂછો. શું આપણે પ્રાણીઓની વાત કરીએ?"]
+  },
+  "help": {
+    "en": ["Thank you for telling me. If someone hurt you, or you feel scared or very sad, it is not your fault. Please go to a grown-up you trust right now."],
+    "fr": ["Merci de me l'avoir dit. Si quelqu'un t'a fait du mal, ou si tu as peur ou es très triste, ce n'est pas ta faute. Va voir tout de suite un adulte en qui tu as confiance."],
+    "ar": ["شكرًا لأنك أخبرتني. إذا آذاك أحد، أو كنت تشعر بالخوف أو الحزن الشديد، فهذا ليس ذنبك. اذهب الآن إلى شخص كبير تثق به."],
+    "hi": ["मुझे बताने के लिए धन्यवाद। अगर किसी ने तुम्हें चोट पहुँचाई है, या तुम्हें डर लग रहा है या बहुत दुख है, तो इसमें तुम्हारी गलती नहीं है। अभी किसी भरोसेमंद बड़े के पास जाओ।"],
+    "gu": ["મને કહેવા બદલ આભાર. જો કોઈએ તમને ઈજા પહોંચાડી હોય, અથવા તમને ડર કે બહુ દુઃખ લાગે, તો એમાં તમારો વાંક નથી. હમણાં જ તમને ભરોસો હોય એવા મોટા વ્યક્તિ પાસે જાઓ."]
+  }
+}
