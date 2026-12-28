@@ -1,15 +1,17 @@
 """Buys speech ahead of time. Both commands use the paid services whose keys are in .env.
-python record.py phrases           records every line of phrases.json with the voice in VOICE_SERVICE, so no child waits for it
+python record.py phrases           records the greetings, praise, lessons and waiting lines in the languages of APP_LANGUAGES, so no child waits for them
 python record.py samples [names]   the same sentences from each service that has a key, as WAV files in samples/, to compare by ear"""
 
 import base64
+import os
 import sys
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
 
 from speakers import SPEAKERS
-from voice import RECORDED, ROOT, Voice, VoiceError, rate_of
+from ears import DEFAULT
+from voice import RECORDED, ROOT, Voice, VoiceError, rate_of, read_env
 
 SAMPLES = ROOT / "samples"
 SENTENCES = {
@@ -24,6 +26,9 @@ def phrases():
     if voice.demo:
         sys.exit(f"Add the {voice.speaker.company} key to .env first.")
 
+    setting = os.getenv("APP_LANGUAGES") or read_env(ROOT / ".env").get("APP_LANGUAGES", "")
+    languages = [code.strip().lower() for code in setting.split(",") if code.strip()] or DEFAULT
+
     def record(text):
         try:
             for _ in voice.speak(text, keep=True):
@@ -31,7 +36,7 @@ def phrases():
         except VoiceError as error:
             print(f"Not recorded: {text} ({error})")
     with ThreadPoolExecutor(3) as pool:  # few at a time, because small plans allow only a few
-        list(pool.map(record, RECORDED))
+        list(pool.map(record, [text for text, language in RECORDED.items() if language in languages]))
     print(f"{voice.letters['bought']} characters bought, {voice.letters['recorded']} were there already.")
 
 

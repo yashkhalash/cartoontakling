@@ -68,11 +68,8 @@ class Public:
 
 
 def is_fixed(text):
-    """True for a recorded phrase or a whole line written in the page, so strangers cannot have their own words saved."""
-    if text in RECORDED:
-        return True
-    page = (WEB / "app.js").read_text("utf-8")
-    return any(f"{quote}{text}{quote}" in page for quote in "'\"")
+    """True for a line that is written in our own files, so strangers cannot have their own words saved."""
+    return " ".join(text.split()) in RECORDED
 
 
 def riva_animation(path=ROOT / ".env"):

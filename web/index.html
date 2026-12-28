@@ -114,7 +114,7 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
  from{background:#e4d5fa;box-shadow:0 0 0 100vmax #e4d5fa;transform:translate(calc(var(--cx) - var(--x)),calc(var(--cy) - var(--y))) scale(var(--s));clip-path:circle(calc(var(--r)/var(--s)) at var(--x) var(--y))}
  to{background:#e4d5fa00;box-shadow:0 0 0 100vmax #e4d5fa00;transform:none;clip-path:circle(150vmax at var(--x) var(--y))}
 }
-.ringing :is(header,.you,.zoom,.words,.state,#mute,#type,#hush,#hold,#raise){display:none}
+.ringing :is(header,.you,.zoom,.learn,.words,.state,#mute,#type,#hush,#hold,#raise){display:none}
 .ringing .call{background:none}
 .ringer{position:absolute;inset:0;color:#fff;text-align:center;pointer-events:none!important}
 .stage:not(.ringing) .ringer{display:none}
@@ -136,6 +136,8 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 /* Full body: the whole character stands clear of the header, words and buttons. */
 .zoom{position:absolute;right:18px;top:112px;width:112px;border-radius:99px;background:#fffaf7e6;font-size:15px}
 .zoom:hover{background:#fff}
+.learn{position:absolute;right:18px;top:calc(166px + var(--top));width:112px;border-radius:99px;background:var(--violet);color:#fff;font-size:15px}
+.learn[hidden]{display:none}
 .full .actor{--foot:132px;padding:24px 0 var(--foot)}
 .full .actor canvas{height:100%;max-width:120%;margin:0;transform-origin:50% 100%}
 .full .actor::after{content:"";position:absolute;z-index:-1;left:50%;bottom:calc(var(--foot) - 8px);width:min(60vw,380px);height:44px;transform:translateX(-52%);background:radial-gradient(closest-side,#5d3d9666,#5d3d9600)}
@@ -207,6 +209,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
  header>*{padding:5px 12px}
  .you{right:12px;top:calc(12px + var(--top));width:84px;height:66px;border-radius:18px}
  .zoom{right:12px;top:calc(86px + var(--top));width:84px;font-size:14px}
+ .learn{right:12px;top:calc(136px + var(--top));width:84px;font-size:14px}
  [data-view=call] .state{left:12px;top:calc(88px + var(--top))}
  .full .actor{--foot:var(--low);padding-top:calc(116px + var(--top))}
  .full:has(.typing:not([hidden])) .actor{--foot:min(400px,58dvh);padding-top:calc(70px + var(--top))}
@@ -233,6 +236,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
  .call{gap:6px;padding:calc(10px + var(--top)) calc(14px + var(--right)) calc(8px + var(--bottom)) calc(14px + var(--left))}
  .you{right:calc(14px + var(--right));top:calc(10px + var(--top));width:84px;height:58px;border-radius:16px}
  .zoom{right:calc(106px + var(--right));top:calc(10px + var(--top));width:92px;font-size:14px}
+ .learn{right:calc(206px + var(--right));top:calc(10px + var(--top));width:84px;font-size:14px}
  header{max-width:45%}
  [data-view=call] .state{left:calc(14px + var(--left));top:calc(56px + var(--top))}
  .full .actor{--foot:calc(88px + var(--bottom));padding-top:8px}
@@ -254,14 +258,14 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 .stage.still .moves{display:none}
 #mascot{cursor:grab;touch-action:none}#mascot:active{cursor:grabbing}
 /* Which character to call. */
-#choose{width:min(460px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:28px;border:0;border-radius:36px;background:var(--paper);color:var(--ink);box-shadow:var(--lift);overflow-y:auto}
-#choose::backdrop{background:#2e215099}
-#choose h2{margin-bottom:18px;font-size:28px;line-height:1.1;font-weight:600;text-align:center;text-wrap:balance}
+#choose,#lessons{width:min(460px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:28px;border:0;border-radius:36px;background:var(--paper);color:var(--ink);box-shadow:var(--lift);overflow-y:auto}
+#choose::backdrop,#lessons::backdrop{background:#2e215099}
+#choose h2,#lessons h2{margin-bottom:18px;font-size:28px;line-height:1.1;font-weight:600;text-align:center;text-wrap:balance}
 .pick{display:block;width:100%;margin-bottom:12px;padding:16px 22px;border-radius:24px;background:var(--lilac);text-align:start}
 .pick:hover{background:#d8c3f7}
 .pick b{display:block;font-size:22px;line-height:1.3;font-weight:600}
 .pick span{font:500 15px/1.4 Nunito,system-ui,sans-serif;color:var(--soft)}
-#choose-cancel{display:block;margin:0 auto}
+#choose-cancel,#lessons-cancel{display:block;margin:0 auto}
 </style>
 <script type="importmap">{"imports":{"three":"./elvo/three/three.module.min.js","three/addons/":"./elvo/three/"}}</script>
 </head>
@@ -320,6 +324,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <header><b>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><span id="tongue" hidden></span></header>
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
+    <button type="button" class="learn" id="learn">Lessons</button>
     <div class="words" aria-live="polite"><p id="board" dir="auto" hidden></p><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
@@ -344,6 +349,11 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
   <button type="button" class="pick" data-name="rive"><b>Rive (2D)</b><span>The drawn Elvo</span></button>
   <button type="button" class="pick" data-name="blender"><b>Blender (3D)</b><span>The 3D Elvo with all the new moves. Drag to turn it around</span></button>
   <button type="button" class="link" id="choose-cancel">Not now</button>
+</dialog>
+<dialog id="lessons" aria-labelledby="lessons-title">
+  <h2 id="lessons-title">What shall we learn?</h2>
+  <div id="lesson-list"></div>
+  <button type="button" class="link" id="lessons-cancel">Not now</button>
 </dialog>
 <nav class="screens" id="screens" aria-label="See Elvo on another screen"><a href="screens.html#phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></a><a href="screens.html#tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></a><a href="screens.html#laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></a></nav>
 <script src="rive/rive.js"></script>

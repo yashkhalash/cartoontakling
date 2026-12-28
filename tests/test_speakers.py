@@ -16,7 +16,7 @@ from urllib.error import HTTPError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from server import is_fixed
 from speakers import FEELING, OPENXR, SPEAKERS, VISEMES, signed
-from voice import MAX_LETTERS, PHRASES, Voice, VoiceError, language_of, mouth_shapes, split_recorded
+from voice import LESSONS, LINES, MAX_LETTERS, PHRASES, RECORDED, Voice, VoiceError, language_of, mouth_shapes, split_recorded
 
 KEYS = {"INWORLD_API_KEY": "secret-inworld", "INWORLD_VOICE": "", "GOOGLE_TTS_KEY": "secret-google",
         "AWS_ACCESS_KEY_ID": "AKID", "AWS_SECRET_ACCESS_KEY": "secret-aws", "AWS_REGION": ""}
@@ -154,6 +154,24 @@ class RecordedTest(SpeakerCase):
                         self.assertEqual(split_recorded(line), [(line, True)])
                         self.assertTrue(is_fixed(line))
                         self.assertEqual(language_of(line), language)
+
+
+class LessonsTest(unittest.TestCase):
+    def test_lessons_and_lines(self):
+        for lesson in LESSONS:
+            self.assertEqual({"en", "fr", "ar"}, set(lesson["steps"]), lesson["id"])
+            self.assertEqual(set(lesson["title"]), set(lesson["steps"]))
+            for language, steps in lesson["steps"].items():
+                self.assertEqual([s["board"] == "" for s in steps], [False] * len(steps))
+                for step in steps:
+                    self.assertLessEqual(len(step["say"]) + len(step["board"]) + 3, MAX_LETTERS)
+                    self.assertEqual(language_of(step["say"]), language)
+        for name in ("hello", "invite", "waiting"):
+            self.assertEqual(set(LINES[name]), {"en", "fr", "ar", "hi", "gu"})
+        self.assertEqual({len(lines) for lines in LINES["waiting"].values()}, {2})
+        for text in RECORDED:
+            self.assertTrue(is_fixed(text))
+        self.assertFalse(is_fixed("Anything else"))
 
 
 class SettingsTest(unittest.TestCase):

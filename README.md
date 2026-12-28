@@ -122,7 +122,13 @@ Google and Amazon were written from their documentation and tested only with fak
 
 With an OpenAI key, each turn is also sent to OpenAI's free moderation. If the child's words are flagged for self-harm, violence or sexual content, Elvo says the fixed help line. If moderation does not answer, the normal safety check still decides.
 
-Elvo can show a short text on a board during a call. In a long silence it says a recorded line after 45 seconds and after three minutes (`WAITING` in `web/app.js`). Silence itself is never sent or charged.
+Elvo can show a short text on a board during a call. In a long silence it says a recorded line after 45 seconds and after three minutes (`waiting` in `web/lines.json`, `QUIET` in `web/app.js`). Silence itself is never sent or charged.
+
+## Lessons
+
+**Lessons** in a call opens a list. Elvo explains the chosen one in short recorded lines while the board shows it, so the explanation costs nothing however many children hear it. The last step is an exercise: Elvo then waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`). Only its answer to what the child says is made new. The child can interrupt at any time, which ends the lesson.
+
+The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: every step has the words to `say` and what the `board` shows. Then run `python record.py phrases`.
 
 ## Before children use it
 
@@ -166,7 +172,7 @@ Keep `.env` private. Only the Python server reads it, and the keys are never sen
 
 Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, jokes, counting, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
 
-The eleven lines are in `INVITE` in `web/app.js`, in English, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
+The lines are under `invite` in `web/lines.json`, in English, French, Arabic, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
 
 Browsers block sound until the first click on a page, so until then the words are shown in a bubble. A click anywhere lets Elvo speak.
 
@@ -304,7 +310,9 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `voice.py` | Settings, language, ElevenLabs, mouth timing and demo mode |
 | `fixed_lines/` | Saved sound and mouth shapes of the lines that never change |
 | `speakers.py` | The list of voice services, and Inworld, Google and Amazon |
-| `phrases.json` | The phrases that are recorded once |
+| `phrases.json` | Praise, short lessons and safety lines, recorded once and used inside replies |
+| `web/lines.json` | The greetings, invitations and waiting lines, recorded once |
+| `web/lessons.json` | The lessons: recorded lines, and what the board shows |
 | `record.py` | Records the phrases, and makes samples to compare voices |
 | `costs.py` | Works out the cost for one child |
 | `brain.py` | Chat replies, the order of AI services, safety rules and the reply check |

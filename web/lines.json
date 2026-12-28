@@ -1,0 +1,100 @@
+{
+ "hello": {
+  "en": [
+   "Hi friend! I'm Elvo, your computer cartoon buddy. What shall we talk about?"
+  ],
+  "fr": [
+   "Coucou ! Je suis Elvo, ta copine de dessin animé dans l’ordinateur. De quoi veux-tu parler ?"
+  ],
+  "ar": [
+   "مرحبًا يا صديقي! أنا إلفو، صديقتك الكرتونية في الكمبيوتر. عن ماذا نتحدث؟"
+  ],
+  "hi": [
+   "नमस्ते दोस्त! मैं एल्वो हूँ, तुम्हारी कंप्यूटर वाली कार्टून दोस्त। हम क्या बात करें?"
+  ],
+  "gu": [
+   "કેમ છો મિત્ર! હું એલ્વો છું, તમારી કમ્પ્યુટરવાળી કાર્ટૂન દોસ્ત. આપણે શું વાત કરીએ?"
+  ]
+ },
+ "invite": {
+  "en": [
+   "Hi there! I'm Elvo. I'm so happy to see you!",
+   "Joke time! What do you call a sleeping dinosaur? A dino-snore! Haha!",
+   "Let's talk together! Tap the big purple button to call me!",
+   "Let's play! Can you roar like a lion? One, two, three, roar!",
+   "What is a cat's favourite colour? Purr-ple, just like me! Haha!",
+   "Guess what! An octopus has three hearts. Wow!",
+   "I love animals, stories and funny jokes! Tap the purple button and pick one!",
+   "Can you jump like a frog? Hop, hop, hop!",
+   "Let's count together! One, two, three, four, five! Hooray!",
+   "Did you know? A giraffe's tongue is purple, almost like me!",
+   "I'm here when you want to talk. Just tap the big purple button!"
+  ],
+  "fr": [
+   "Coucou ! Je suis Elvo. Je suis si contente de te voir !",
+   "On discute ensemble ? Touche le grand bouton violet pour m’appeler !",
+   "On joue ? Rugis comme un lion ! Un, deux, trois, rugis !",
+   "Devine quoi ! Une pieuvre a trois cœurs. Waouh !",
+   "Sais-tu sauter comme une grenouille ? Hop, hop, hop !",
+   "On compte ensemble ! Un, deux, trois, quatre, cinq ! Hourra !",
+   "Je suis là quand tu veux parler. Touche le grand bouton violet !"
+  ],
+  "ar": [
+   "مرحبًا! أنا إلفو. أنا سعيدة جدًا برؤيتك!",
+   "هيا نتحدث معًا! اضغط على الزر البنفسجي الكبير لتتصل بي!",
+   "هيا نلعب! ازأر مثل الأسد! واحد، اثنان، ثلاثة، ازأر!",
+   "هل تعلم؟ للأخطبوط ثلاثة قلوب. يا للعجب!",
+   "هل تستطيع القفز مثل الضفدع؟ هوب، هوب، هوب!",
+   "هيا نعد معًا! واحد، اثنان، ثلاثة، أربعة، خمسة! رائع!",
+   "أنا هنا عندما تريد أن تتحدث. اضغط على الزر البنفسجي الكبير!"
+  ],
+  "hi": [
+   "नमस्ते! मैं एल्वो हूँ। तुम्हें देखकर बहुत खुशी हुई!",
+   "चुटकुला सुनो! हाथी ने लाल मोज़े क्यों पहने? क्योंकि नीले मोज़े धुलने गए थे! हाहा!",
+   "चलो बातें करते हैं! मुझे कॉल करने के लिए बड़ा बैंगनी बटन दबाओ!",
+   "चलो खेलते हैं! शेर की तरह दहाड़ो! एक, दो, तीन, दहाड़!",
+   "बिल्ली का सबसे पसंदीदा दिन कौन सा है? म्याऊँ-वार! हाहा!",
+   "पता है? ऑक्टोपस के तीन दिल होते हैं। अरे वाह!",
+   "मुझे जानवर, कहानियाँ और चुटकुले पसंद हैं! बैंगनी बटन दबाओ और एक चुनो!",
+   "मेंढक की तरह कूदो! टर्र, टर्र, टर्र!",
+   "चलो साथ में गिनते हैं! एक, दो, तीन, चार, पाँच! शाबाश!",
+   "पता है? जिराफ़ की जीभ बैंगनी होती है, लगभग मेरे जैसी!",
+   "जब बात करने का मन हो, मैं यहीं हूँ। बस बड़ा बैंगनी बटन दबाओ!"
+  ],
+  "gu": [
+   "કેમ છો! હું એલ્વો છું. તમને જોઈને બહુ ખુશી થઈ!",
+   "જોક સાંભળો! હાથીએ લાલ મોજાં કેમ પહેર્યાં? કારણ કે વાદળી મોજાં ધોવા ગયાં હતાં! હાહા!",
+   "ચાલો વાતો કરીએ! મને કૉલ કરવા મોટું જાંબલી બટન દબાવો!",
+   "ચાલો રમીએ! સિંહની જેમ ગર્જના કરો! એક, બે, ત્રણ, ગર્જના!",
+   "બિલાડીનો સૌથી પ્રિય વાર કયો? મ્યાઉં-વાર! હાહા!",
+   "ખબર છે? ઑક્ટોપસને ત્રણ હૃદય હોય છે. અરે વાહ!",
+   "મને પ્રાણીઓ, વાર્તાઓ અને જોક્સ ગમે છે! જાંબલી બટન દબાવો અને એક પસંદ કરો!",
+   "દેડકાની જેમ કૂદો! ડ્રાઉં, ડ્રાઉં, ડ્રાઉં!",
+   "ચાલો સાથે ગણીએ! એક, બે, ત્રણ, ચાર, પાંચ! શાબાશ!",
+   "ખબર છે? જિરાફની જીભ જાંબલી હોય છે, લગભગ મારા જેવી!",
+   "વાત કરવાનું મન થાય ત્યારે હું અહીં જ છું. બસ મોટું જાંબલી બટન દબાવો!"
+  ]
+ },
+ "waiting": {
+  "en": [
+   "Take your time. I am right here when you are ready!",
+   "I am still here. Just say something when you want to go on!"
+  ],
+  "fr": [
+   "Prends ton temps. Je suis là quand tu es prêt !",
+   "Je suis toujours là. Parle-moi quand tu veux continuer !"
+  ],
+  "ar": [
+   "خذ وقتك. أنا هنا عندما تكون مستعدًا!",
+   "ما زلت هنا. تحدث معي عندما تريد أن نكمل!"
+  ],
+  "hi": [
+   "आराम से सोचो। जब तैयार हो, मैं यहीं हूँ!",
+   "मैं अभी भी यहीं हूँ। जब आगे बढ़ना हो, बस कुछ बोलो!"
+  ],
+  "gu": [
+   "શાંતિથી વિચારો. તમે તૈયાર હો ત્યારે હું અહીં જ છું!",
+   "હું હજી અહીં જ છું. આગળ વધવું હોય ત્યારે બસ કંઈક બોલો!"
+  ]
+ }
+}

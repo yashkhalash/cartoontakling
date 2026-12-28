@@ -12,45 +12,12 @@
   const RING = 2300; // milliseconds from one ring to the next. The call is answered after the second
   const FACE = { x: 20, y: -385, r: 400 }; // the face in the Rive character's picture, measured from its middle
   let character, tourTimer = null;
-  const HELLO = {
-    en: "Hi friend! I'm Elvo, your computer cartoon buddy. What shall we talk about?",
-    fr: 'Coucou ! Je suis Elvo, ta copine de dessin animé dans l’ordinateur. De quoi veux-tu parler ?',
-    ar: 'مرحبًا يا صديقي! أنا إلفو، صديقتك الكرتونية في الكمبيوتر. عن ماذا نتحدث؟',
-    hi: 'नमस्ते दोस्त! मैं एल्वो हूँ, तुम्हारी कंप्यूटर वाली कार्टून दोस्त। हम क्या बात करें?',
-    gu: 'કેમ છો મિત્ર! હું એલ્વો છું, તમારી કમ્પ્યુટરવાળી કાર્ટૂન દોસ્ત. આપણે શું વાત કરીએ?',
-  };
   // Said on the home page, one after another, until the child calls. The first is the hello. Elvo cannot hear yet, so these are
   // things to play along with, not questions that need an answer. Each is bought from ElevenLabs once and saved in fixed_lines/.
-  const INVITE = {
-    en: ["Hi there! I'm Elvo. I'm so happy to see you!", 'Joke time! What do you call a sleeping dinosaur? A dino-snore! Haha!', "Let's talk together! Tap the big purple button to call me!",
-      "Let's play! Can you roar like a lion? One, two, three, roar!", "What is a cat's favourite colour? Purr-ple, just like me! Haha!", 'Guess what! An octopus has three hearts. Wow!',
-      'I love animals, stories and funny jokes! Tap the purple button and pick one!', 'Can you jump like a frog? Hop, hop, hop!', "Let's count together! One, two, three, four, five! Hooray!",
-      "Did you know? A giraffe's tongue is purple, almost like me!", "I'm here when you want to talk. Just tap the big purple button!"],
-    fr: ['Coucou ! Je suis Elvo. Je suis si contente de te voir !', 'On discute ensemble ? Touche le grand bouton violet pour m’appeler !', 'On joue ? Rugis comme un lion ! Un, deux, trois, rugis !',
-      'Devine quoi ! Une pieuvre a trois cœurs. Waouh !', 'Sais-tu sauter comme une grenouille ? Hop, hop, hop !', 'On compte ensemble ! Un, deux, trois, quatre, cinq ! Hourra !',
-      'Je suis là quand tu veux parler. Touche le grand bouton violet !'],
-    ar: ['مرحبًا! أنا إلفو. أنا سعيدة جدًا برؤيتك!', 'هيا نتحدث معًا! اضغط على الزر البنفسجي الكبير لتتصل بي!', 'هيا نلعب! ازأر مثل الأسد! واحد، اثنان، ثلاثة، ازأر!',
-      'هل تعلم؟ للأخطبوط ثلاثة قلوب. يا للعجب!', 'هل تستطيع القفز مثل الضفدع؟ هوب، هوب، هوب!', 'هيا نعد معًا! واحد، اثنان، ثلاثة، أربعة، خمسة! رائع!',
-      'أنا هنا عندما تريد أن تتحدث. اضغط على الزر البنفسجي الكبير!'],
-    hi: ['नमस्ते! मैं एल्वो हूँ। तुम्हें देखकर बहुत खुशी हुई!', 'चुटकुला सुनो! हाथी ने लाल मोज़े क्यों पहने? क्योंकि नीले मोज़े धुलने गए थे! हाहा!', 'चलो बातें करते हैं! मुझे कॉल करने के लिए बड़ा बैंगनी बटन दबाओ!',
-      'चलो खेलते हैं! शेर की तरह दहाड़ो! एक, दो, तीन, दहाड़!', 'बिल्ली का सबसे पसंदीदा दिन कौन सा है? म्याऊँ-वार! हाहा!', 'पता है? ऑक्टोपस के तीन दिल होते हैं। अरे वाह!',
-      'मुझे जानवर, कहानियाँ और चुटकुले पसंद हैं! बैंगनी बटन दबाओ और एक चुनो!', 'मेंढक की तरह कूदो! टर्र, टर्र, टर्र!', 'चलो साथ में गिनते हैं! एक, दो, तीन, चार, पाँच! शाबाश!',
-      'पता है? जिराफ़ की जीभ बैंगनी होती है, लगभग मेरे जैसी!', 'जब बात करने का मन हो, मैं यहीं हूँ। बस बड़ा बैंगनी बटन दबाओ!'],
-    gu: ['કેમ છો! હું એલ્વો છું. તમને જોઈને બહુ ખુશી થઈ!', 'જોક સાંભળો! હાથીએ લાલ મોજાં કેમ પહેર્યાં? કારણ કે વાદળી મોજાં ધોવા ગયાં હતાં! હાહા!', 'ચાલો વાતો કરીએ! મને કૉલ કરવા મોટું જાંબલી બટન દબાવો!',
-      'ચાલો રમીએ! સિંહની જેમ ગર્જના કરો! એક, બે, ત્રણ, ગર્જના!', 'બિલાડીનો સૌથી પ્રિય વાર કયો? મ્યાઉં-વાર! હાહા!', 'ખબર છે? ઑક્ટોપસને ત્રણ હૃદય હોય છે. અરે વાહ!',
-      'મને પ્રાણીઓ, વાર્તાઓ અને જોક્સ ગમે છે! જાંબલી બટન દબાવો અને એક પસંદ કરો!', 'દેડકાની જેમ કૂદો! ડ્રાઉં, ડ્રાઉં, ડ્રાઉં!', 'ચાલો સાથે ગણીએ! એક, બે, ત્રણ, ચાર, પાંચ! શાબાશ!',
-      'ખબર છે? જિરાફની જીભ જાંબલી હોય છે, લગભગ મારા જેવી!', 'વાત કરવાનું મન થાય ત્યારે હું અહીં જ છું. બસ મોટું જાંબલી બટન દબાવો!'],
-  };
   // Said when the child is quiet for a while in a call, because it may be reading or thinking. Twice at most, then Elvo waits
   // silently. Quiet time costs nothing: no sound is sent anywhere until the child speaks, and these lines are recorded.
-  const WAITING = {
-    en: ['Take your time. I am right here when you are ready!', 'I am still here. Just say something when you want to go on!'],
-    fr: ['Prends ton temps. Je suis là quand tu es prêt !', 'Je suis toujours là. Parle-moi quand tu veux continuer !'],
-    ar: ['خذ وقتك. أنا هنا عندما تكون مستعدًا!', 'ما زلت هنا. تحدث معي عندما تريد أن نكمل!'],
-    hi: ['आराम से सोचो। जब तैयार हो, मैं यहीं हूँ!', 'मैं अभी भी यहीं हूँ। जब आगे बढ़ना हो, बस कुछ बोलो!'],
-    gu: ['શાંતિથી વિચારો. તમે તૈયાર હો ત્યારે હું અહીં જ છું!', 'હું હજી અહીં જ છું. આગળ વધવું હોય ત્યારે બસ કંઈક બોલો!'],
-  };
-  const QUIET = [45000, 180000]; // milliseconds without a word before each of the two lines
+  const QUIET = [45000, 180000]; // milliseconds without a word before each of the two waiting lines
+  const WORKING = [120000, 300000]; // the same while the child does the exercise of a lesson
   const CODES = { English: 'en', French: 'fr', Arabic: 'ar', Hindi: 'hi', Gujarati: 'gu' };
   const RESTS = [5, 12, 25]; // seconds of quiet after a line: the first time through the list, the second, and later
   let sound = null, speech = null, resting = ''; // audio player, the line being fetched or played, the note between lines
@@ -251,7 +218,7 @@
   // Stops thinking, talking and listening.
   function quiet() {
     if (turn) { turn.abort(); turn = null; }
-    ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
+    teaching = null; ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
   }
 
   function showHold() {
@@ -286,7 +253,7 @@
   function raiseHand() {
     if (raised) return lowerHand();
     if (!micReady()) return;
-    if (speech || turn) quiet();
+    if (speech || turn || teaching) quiet();
     note(); wakeSound(); character.gesture('nod');
     raised = setTimeout(() => { if (!ear?.spoken) lowerHand(); }, 10000);
     $('raise').setAttribute('aria-pressed', 'true');
@@ -322,7 +289,7 @@
   async function ask(text, language) {
     text = text.trim().slice(0, 300);
     if (!text) return;
-    if (call) call.silent = 0;
+    if (call) { call.silent = 0; call.working = false; }
     quiet(); wakeSound(); bubble('child', text);
     if (meansStop(text)) return listen();
     const messages = [...history, { role: 'user', text }].slice(-12);
@@ -423,11 +390,44 @@
     ask(heard.text, heard.language);
   }
 
+  // ---- lessons: explained with recorded lines and the board, so an explanation costs nothing however many children hear it.
+  // The last step is an exercise. Elvo then waits quietly, and only the answer to what the child says is made new.
+  let teaching = null; // the lesson that is being explained
+  const language = () => CODES[tongue] || navigator.language.slice(0, 2);
+  function pickLesson() {
+    if (!call?.connected) return;
+    quiet(); note(); // no talking behind the question
+    $('lesson-list').replaceChildren(...LESSONS.map(lesson => {
+      const b = document.createElement('button'), name = document.createElement('b');
+      b.type = 'button'; b.className = 'pick'; b.dir = 'auto'; name.textContent = `${lesson.icon} ${lesson.title[language()] || lesson.title.en}`;
+      b.append(name); b.onclick = () => { $('lessons').close('picked'); teach(lesson); };
+      return b;
+    }));
+    $('lessons').returnValue = ''; $('lessons').showModal();
+  }
+  async function teach(lesson) {
+    if (!call?.connected) return;
+    quiet(); wakeSound(); setMood('happy');
+    const mine = teaching = lesson, steps = lesson.steps[language()] || lesson.steps.en;
+    call.silent = 0; call.waits = 0; call.working = false;
+    for (const [i, step] of steps.entries()) {
+      board(step.board); bubble('friend', step.say);
+      // The AI is told what was on the board, so it can judge the answer.
+      history = [...history, { role: 'assistant', text: `${step.say} (${step.board.replace(/\s+/g, ' ')})` }].slice(-12);
+      const finished = await sayFixed(step.say);
+      if (teaching !== mine) return; // interrupted: the child wants to say something, or the call ended
+      if (!finished) { teaching = null; return listen(); }
+      if (i < steps.length - 1) await new Promise(done => setTimeout(done, 900)); // time to look at the board
+      if (teaching !== mine) return;
+    }
+    teaching = null; call.working = true; call.silent = 0; listen();
+  }
+
   // Counts the quiet time while Elvo listens, and says one of the waiting lines when it gets long.
   async function waiting() {
     call.silent += TICK;
-    if (!(call.silent >= QUIET[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
-    const words = WAITING[CODES[tongue] || navigator.language.slice(0, 2)] || WAITING.en;
+    if (!(call.silent >= (call.working ? WORKING : QUIET)[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
+    const words = LINES.waiting[language()] || LINES.waiting.en;
     ear = null; setMood('happy');
     await sayFixed(words[call.waits++]); listen();
   }
@@ -527,7 +527,7 @@
     const mine = ++inviting, home = () => mine === inviting && $('stage').dataset.view === 'home' && !call;
     const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
     const canSpeak = () => voice && (clicked || sound.state === 'running');
-    const words = INVITE[navigator.language.slice(0, 2)] || INVITE.en;
+    const words = LINES.invite[navigator.language.slice(0, 2)] || LINES.invite.en;
     $('invite').textContent = ''; wakeSound(); await wait(pause);
     while (home()) {
       if (document.hidden) { await wait(0.5); continue; }
@@ -566,7 +566,7 @@
 
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
-    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
+    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0, working: false }; board();
     stayAwake();
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
     $('clock').textContent = 'Calling'; $('tongue').hidden = true;
@@ -577,7 +577,7 @@
     mine.connected = true; stopRinging(); $('stage').classList.add('answered'); answerTone(); navigator.vibrate?.(60);
     const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
     clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK)];
-    const hello = HELLO[navigator.language.slice(0, 2)] || HELLO.en;
+    const [hello] = LINES.hello[navigator.language.slice(0, 2)] || LINES.hello.en;
     history = [{ role: 'assistant', text: hello }];
     bubble('friend', hello); character.gesture('wave');
     if (problem) typing(true);
@@ -606,7 +606,7 @@
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
-    typing(false); board(); history = []; show('home'); invite(8);
+    typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
   }
 
   function zoom() {
@@ -622,7 +622,7 @@
     $('mute').setAttribute('aria-pressed', String(mic.muted));
     if (mic.muted) { lowerHand(); if (ear || holding) { ear = null; holding = null; showHold(); setMode('idle'); } } else listen();
   }
-  function interrupt() { if (call && (speech || turn)) { quiet(); listen(); } }
+  function interrupt() { if (call && (speech || turn || teaching)) { quiet(); listen(); } }
 
   function addButtons(group, names, choose) {
     for (const [name, label] of Object.entries(names)) {
@@ -693,6 +693,8 @@
 
   // RIVA_ANIMATION in .env: true is only Rive, false is only Blender. Without it, Rive is on the home page and each call asks.
   const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
+  const [LINES, LESSONS] = await Promise.all(['lines.json', 'lessons.json'].map(file => fetch(file).then(r => r.json())))
+    .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, []]);
   const only = { true: 'rive', false: 'blender' }[status.riva_animation];
   $('engine').parentElement.hidden = Boolean(only);
   try {
@@ -712,6 +714,9 @@
   $('end').onclick = endCall; $('mute').onclick = mute;
   $('type').onclick = () => typing($('typing').hidden);
   $('zoom').onclick = zoom;
+  $('learn').onclick = pickLesson; $('learn').hidden = !LESSONS.length;
+  $('lessons-cancel').onclick = () => $('lessons').close();
+  $('lessons').onclose = () => { if ($('lessons').returnValue !== 'picked') listen(); };
   const hold = $('hold');
   hold.onpointerdown = event => { if (event.button) return; hold.setPointerCapture(event.pointerId); holdStart(); };
   hold.onpointerup = hold.onpointercancel = hold.onlostpointercapture = holdEnd;

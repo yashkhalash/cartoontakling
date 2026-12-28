@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from server import Handler, Public, make_server
 
 PASSWORD = "a long pässword"
-LINE = "Can you jump like a frog? Hop, hop, hop!"  # one of the lines in web/app.js
+LINE = "Can you jump like a frog? Hop, hop, hop!"  # one of the lines in web/lines.json
 
 
 class PublicTest(unittest.TestCase):

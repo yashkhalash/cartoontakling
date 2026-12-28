@@ -31,7 +31,12 @@ SOUND = "pcm_24000"  # raw sound, so each piece can be played as soon as it arri
 
 # Words that come back often: praise, short lessons and safety lines, for each language. They are recorded once and then cost nothing.
 PHRASES = json.loads((ROOT / "phrases.json").read_text("utf-8"))
-RECORDED = {" ".join(line.split()): language for group in PHRASES.values() for language, lines in group.items() for line in lines}
+LINES = json.loads((ROOT / "web/lines.json").read_text("utf-8"))  # greetings, invitations and waiting lines, said by the page itself
+LESSONS = json.loads((ROOT / "web/lessons.json").read_text("utf-8"))  # explanations that are the same for every child
+RECORDED = {" ".join(line.split()): language for group in [
+    *PHRASES.values(), *LINES.values(),
+    *({language: [step["say"] for step in steps] for language, steps in lesson["steps"].items()} for lesson in LESSONS),
+] for language, lines in group.items() for line in lines}
 
 
 class VoiceError(Exception):
