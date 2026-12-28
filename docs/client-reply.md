@@ -22,12 +22,12 @@ In euros, before tax, per child per month: 20 minutes a day for 30 days, 1,000 c
 | Hosting, storage and traffic (our estimate) | €0.19 | €0.19 | €0.19 |
 | **Total** | **about €5.90** | **about €3.30** | **about €2.50** |
 | Total if 50% is recorded | about €4.70 | about €2.95 | about €2.30 |
-| Effect on quality | The voice you heard in the demo | Each reply can be spoken happily, gently or with excitement | Same service, but the feeling of a reply cannot be directed |
+| Effect on quality | The voice you heard in the demo | Each reply can be spoken happily, gently or with excitement | Same service, with real laughter, but the feeling of a reply cannot be directed |
 
 Three things move these numbers most:
 
 - **Length of Elvo's answers.** We assume 68 characters a reply and four replies a minute. With long answers of 125 characters, the economical total becomes about €3.20.
-- **Share of recorded speech.** 30% is an assumption. Free conversation will have less, and lessons that repeat across children can have much more. The demo now counts this, so we can replace the assumption with a measurement.
+- **Share of recorded speech.** 30% is an assumption. In a first test of ten free questions it was about 14%, which makes the economical total about €2.70. Lessons that repeat across children can have much more. The demo now counts this, so we can replace the assumption with a measurement.
 - **Volume.** Inworld advertises enterprise prices from $5 per million characters. At that price, TTS-2 would also reach about €2.35. ElevenLabs offers volume discounts, but would need to be roughly 80% below its list price to reach your target.
 
 ## Voice services compared

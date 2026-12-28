@@ -48,6 +48,7 @@ POLLY = {  # voice and language. Ivy is a child's voice
     "neural": {"en": ("Ivy", "en-US"), "fr": ("Lea", "fr-FR"), "ar": ("Hala", "ar-AE"), "hi": ("Kajal", "hi-IN")},
 }
 INWORLD_LANGUAGES = {"en": "en-US", "fr": "fr-FR", "ar": "ar-SA", "hi": "hi-IN", "gu": "gu-IN"}
+LAUGH = re.compile(r"(?:\b(?:ha){2,}h?\b|(?:हा){2,}|(?:હા){2,}|(?:ها){2,})\s*[!.]*", re.I)  # Inworld laughs for real instead of reading "haha"
 FEELING = {"happy": "[say happily] ", "excited": "[say excitedly] ", "caring": "[say gently] ", "surprised": "[say with surprise] "}
 
 # Their mouth shapes, turned into the 11 of the character.
@@ -84,6 +85,7 @@ def pack(sound, rate, **timing):
 # ---- Inworld
 
 def inworld(send, keys, model, text, language, mood):
+    text = " ".join(LAUGH.sub("[laugh] ", text).split())
     if model == "inworld-tts-2":  # the Flash model has no feelings to choose from
         text = FEELING.get(mood, FEELING["happy"]) + text
     body = {

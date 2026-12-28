@@ -69,6 +69,12 @@ class InworldTest(SpeakerCase):
         list(self.voice("inworld-flash", self.lines(self.part(b"ab", ["aa"], [0]))).speak("مرحبا يا صديقي", mood="excited"))
         self.assertEqual((self.body()["text"], self.body()["modelId"], self.body()["language"]), ("مرحبا يا صديقي", "inworld-tts-2-flash", "ar-SA"))
 
+    def test_laughs_for_real(self):
+        for text, sent in {"A dino-snore! Haha!": "A dino-snore! [laugh]", "Hahaha ! Encore ?": "[laugh] Encore ?", "हाहा! फिर से": "[laugh] फिर से", "هاها! مرة": "[laugh] مرة", "Hats and shah": "Hats and shah"}.items():
+            with self.subTest(text):
+                list(self.voice("inworld-flash", self.lines(self.part(b"ab", ["aa"], [0]))).speak(text))
+                self.assertEqual(self.body()["text"], sent)
+
     def test_problems(self):
         for answer in (
             self.lines({"error": {"message": "secret-inworld"}}), self.lines(), lambda r: b"<html>", lambda r: TimeoutError(), lambda r: ConnectionResetError(),
