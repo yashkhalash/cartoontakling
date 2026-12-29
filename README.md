@@ -5,7 +5,7 @@ A live call with Elvo, a cartoon character. Talk or type, and it answers in the 
 ## Project at a glance
 
 - **Cartoon character:** Blender (3D) or Rive (2D), set by `RIVA_ANIMATION` in `.env`
-- **Listening:** ElevenLabs (Scribe v2), with Groq as the backup
+- **Listening:** ElevenLabs (Scribe v2) or Inworld (STT 1.5), set by `ELEVEN_LISTENING` in `.env`, with Groq as the backup
 - **Voice:** ElevenLabs (Eleven v3 Conversational), or Inworld, Google or Amazon, set by `VOICE_SERVICE` in `.env`
 - **Reply:** OpenAI (GPT-6 Luna)
 
@@ -97,7 +97,7 @@ Euros for one child in a month, 20 minutes a day, 1,000 children. Run `python co
 
 ## Voice services
 
-`ELEVEN_VOICE` in `.env` is the simple switch: `true` is ElevenLabs, `false` is Inworld, which needs `INWORLD_API_KEY`. `INWORLD_MODEL` then chooses `flash` (TTS-2 Flash, the cheapest, also when empty) or `tts-2`, which also speaks with the mood of the reply. Each has its own recordings, so run `python record.py phrases` after choosing. For any other voice, leave `ELEVEN_VOICE` empty and set `VOICE_SERVICE`. Restart after a change. Listening stays with ElevenLabs or Groq.
+`ELEVEN_VOICE` in `.env` is the simple switch: `true` is ElevenLabs, `false` is Inworld, which needs `INWORLD_API_KEY`. `INWORLD_MODEL` then chooses `flash` (TTS-2 Flash, the cheapest, also when empty) or `tts-2`, which also speaks with the mood of the reply. Each has its own recordings, so run `python record.py phrases` after choosing. For any other voice, leave `ELEVEN_VOICE` empty and set `VOICE_SERVICE`. Restart after a change. Listening has its own setting, below.
 
 | `VOICE_SERVICE` | Key | Notes |
 | --- | --- | --- |
@@ -111,6 +111,19 @@ Google and Amazon were written from their documentation and tested only with fak
 - **Samples:** `python record.py samples` says the same sentence with every service that has a key and writes WAV files to `samples/`.
 - **Recorded phrases:** `phrases.json` holds praise, short lessons and safety lines. The reply model is asked to use them word for word, and then only the rest of the reply is bought. Each voice has its own recordings in `fixed_lines/`. After choosing the voice, run `python record.py phrases` and commit the folder.
 - **Measure it:** **Moves, moods and speech test** shows how many letters were bought and how many came from recordings.
+
+### Listening
+
+`ELEVEN_LISTENING` in `.env`: `true` (or empty) is ElevenLabs Scribe v2, `false` is Inworld STT 1.5, which needs `INWORLD_API_KEY` and costs half as much ($0.10 an hour). Groq is the backup of both.
+
+A test on 29 December 2026 with 27 short clips of Elvo's own voice, half of them with noise:
+
+| Wrong words | English | French | Arabic | Median time |
+| --- | --- | --- | --- | --- |
+| ElevenLabs | 0 of 73 | 4 of 77 | 15 of 52 | 0.9 s |
+| Inworld | 0 of 73 | 3 of 77 | 13 of 52 | 1.3 s |
+
+It was not tested with children. Inworld has no Gujarati and does not tell which language it heard, so the app sees it from the words: anything that is not French, Arabic or Hindi counts as English. Once it also invented a sentence for plain noise.
 
 ## Languages, age and topics
 
