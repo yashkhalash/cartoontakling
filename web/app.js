@@ -177,6 +177,8 @@
 
   const TICK = 50, SPEECH = 100, PAUSE = 900, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
   const VOICE = 0.5; // how clear a voice must be, from 0 to 1. Higher ignores more noise, but may miss a soft voice
+  const SOFTEST = 0.003; // the quietest sound that can be a child talking. Many microphones are soft, so noise is told by its pitch instead
+  const READY = 'Just talk, I am listening'; // shown while Elvo waits for the child, so nobody looks for a button
   let call = null, history = [], turn = null;
   let mic = null; // { stream, meter, muted, levels, floor, near, leak, tape, length }: tape holds the last seconds of sound, near is how loud the child was
   let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age }. from is its place on the tape
@@ -232,7 +234,7 @@
   }
 
   function showHold() {
-    $('hold').setAttribute('aria-pressed', String(!!holding)); $('hold-text').textContent = holding ? 'Let go to send' : 'Hold to talk';
+    $('hold').setAttribute('aria-pressed', String(!!holding)); $('hold-text').textContent = holding ? 'Let go to send' : 'Noisy? Hold';
   }
   function micReady() {
     if (!call?.connected) return false;
@@ -270,7 +272,7 @@
     listen(); $('state').textContent = 'Yes? I am listening';
   }
   function lowerHand() {
-    if (raised && ear) $('state').textContent = MODES.listening;
+    if (raised && ear) $('state').textContent = READY;
     clearTimeout(raised); raised = null; $('raise').setAttribute('aria-pressed', 'false');
   }
 
@@ -322,7 +324,7 @@
     if (!call?.connected || !mic || mic.muted || turn || speech || ear || holding) return;
     ear = cutIn?.sure ? cutIn : begin(); // the child may have begun just before the character finished
     dropCutIn();
-    if ($('state').textContent !== MODES.listening) setMode('listening');
+    if ($('state').textContent !== READY) { setMode('listening'); $('state').textContent = READY; }
   }
   function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0, loud: 0 }; }
   function startsNow(talk) { talk.from = Math.max(0, mic.length - BEFORE / 1000 * sound.sampleRate); } // a little earlier, for the first letter
@@ -370,7 +372,7 @@
   // Louder than the room, not much further away than the child who was heard before, and a voice.
   function hearsVoice(level) {
     mic.near *= 0.997; // forgotten in about 20 seconds, so a quieter child is heard too
-    return level > Math.max(0.012, mic.floor * 2.5, mic.near * 0.3) && isVoice(mic.meter);
+    return level > Math.max(SOFTEST, mic.floor * 2.5, mic.near * 0.2) && isVoice(mic.meter);
   }
 
   // Lets the child talk over the character, or go on talking while it thinks.
