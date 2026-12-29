@@ -275,6 +275,8 @@ It asks for an adult on purpose. ElevenLabs does not accept recordings of anyone
 
 ## Languages
 
+The child chooses the language on the home page, from those in `APP_LANGUAGES`, and the browser remembers it. The first time it is the language of the browser, or English. The whole call stays in that language, so English is not taken for French. In a call, a tap on the language at the top goes to the next one. With Inworld listening, the language is only a hint for Inworld, so when its words look like another language, the sound is sent to Whisper on Groq too, which can be told the language.
+
 The voice speaks the language of the text. Hindi and Gujarati are recognised by their script, and ElevenLabs works out the others itself. It lists 70+ languages for this model.
 
 By default the server uses `eleven_v3_conversational`. A live test on 23 December 2026 returned sound and letter timing in English, Hindi and Gujarati. If the model is ever refused or gives no timing, the server switches to `eleven_flash_v2_5` until the next restart and says so in the terminal. **That backup has no Gujarati**, so the page then shows a message for Gujarati text and spends no credits on it.
