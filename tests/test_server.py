@@ -1,16 +1,19 @@
 """Run with: python -m unittest discover tests"""
 
+import gzip
 import os
+import re
 import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from server import make_server, riva_animation
+from server import EARLY, WEB, make_server, riva_animation
 
 
 class ServerTest(unittest.TestCase):
@@ -44,6 +47,37 @@ class ServerTest(unittest.TestCase):
                     self.assertIs(riva_animation(path), value)
             os.environ["RIVA_ANIMATION"] = "true"  # the setting of an online host wins
             self.assertIs(riva_animation(path), True)
+
+    def test_big_files_are_compressed(self):
+        ask = lambda **headers: urlopen(Request(self.address + "/blender/mascot.glb", headers={name.replace("_", "-"): value for name, value in headers.items()}))
+        whole = (WEB / "blender/mascot.glb").read_bytes()
+        with ask() as reply:  # a browser that cannot unpack gets the file as it is
+            self.assertIsNone(reply.headers["Content-Encoding"])
+            self.assertEqual(reply.read(), whole)
+        with ask(Accept_Encoding="gzip, deflate, br") as reply:
+            self.assertEqual((reply.headers["Content-Encoding"], reply.headers.get_content_type()), ("gzip", "model/gltf-binary"))
+            body, changed = reply.read(), reply.headers["Last-Modified"]
+        self.assertEqual(gzip.decompress(body), whole)
+        self.assertLess(len(body), len(whole) / 2)
+        with self.assertRaises(HTTPError) as caught:  # not sent again on the next visit
+            ask(Accept_Encoding="gzip", If_Modified_Since=changed)
+        self.assertEqual(caught.exception.code, 304)
+        caught.exception.close()
+        for path in ("/../server.py", "/%2e%2e/phrases.json", "/none.js"):
+            with self.subTest(path), self.assertRaises(HTTPError) as caught:
+                urlopen(Request(self.address + path, headers={"Accept-Encoding": "gzip"}))
+            self.assertEqual(caught.exception.code, 404)
+            caught.exception.close()
+
+    def test_page_names_the_files_of_its_character(self):
+        for value, name in (("false", "blender"), ("true", "rive")):
+            with self.subTest(name), patch.dict(os.environ, RIVA_ANIMATION=value), urlopen(self.address + "/") as reply:
+                files = re.findall(r"<([^>]+)>; rel=preload", reply.headers["Link"])
+                self.assertEqual(files, list(EARLY[name]))
+                for file in files:
+                    self.assertTrue((WEB / file).is_file(), file)
+        with urlopen(self.address + "/app.js") as reply:
+            self.assertIsNone(reply.headers["Link"])
 
     def test_character_is_a_rive_file(self):
         with urlopen(self.address + "/character.riv") as reply:

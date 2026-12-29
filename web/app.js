@@ -694,8 +694,10 @@
   $('install').onclick = () => { installer?.prompt(); installer = null; $('install').hidden = true; };
 
   // RIVA_ANIMATION in .env: true is only Rive, false is only Blender. Without it, Rive is on the home page and each call asks.
+  const texts = Promise.all(['lines.json', 'lessons.json'].map(file => fetch(file).then(r => r.json()))); // at the same time as the status
+  texts.catch(() => {}); // handled below
   const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
-  const [LINES, { words: WORDS, lessons: LESSONS }] = await Promise.all(['lines.json', 'lessons.json'].map(file => fetch(file).then(r => r.json())))
+  const [LINES, { words: WORDS, lessons: LESSONS }] = await texts
     .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, { words: {}, lessons: [] }]);
   lessons = createLessons({
     lines: LINES, words: WORDS, show: drawBoard, listen,
@@ -711,8 +713,11 @@
     } else character = ready.rive = await createCharacter($('character'));
   } catch (error) {
     console.error(error);
-    $('state').textContent = 'Not loaded'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload. The 3D character also needs a browser with WebGL.'; return;
+    $('state').textContent = 'Not loaded'; $('waiting').firstElementChild.textContent = 'Elvo could not come. Please reload the page.'; $('note').textContent = 'The character did not load. Start the page with "python server.py", then reload. The 3D character also needs a browser with WebGL.'; return;
   }
+
+  // The waiting face leaves when the character has been drawn.
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('waiting').classList.add('gone'); setTimeout(() => $('waiting').remove(), 500); }));
 
   $('start').onclick = only ? () => startCall() : choose; $('start').disabled = false;
   for (const b of document.querySelectorAll('#choose [data-name]')) b.onclick = () => { picked = b.dataset.name; wakeSound(); $('choose').close(); };

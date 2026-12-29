@@ -35,11 +35,17 @@
 
   const FILE = 'character.riv', MACHINE = 'Chat';
 
-  const { Rive, RuntimeLoader, Layout, Fit, Alignment } = window.rive;
-  Rive.suppressDeprecationWarnings = ['state-machine-inputs'];
-  RuntimeLoader.setWasmUrl('rive/rive.wasm');
+  // The Rive player is big, so it is fetched only when this character is used.
+  const getRive = () => new Promise((done, fail) => {
+    const script = document.createElement('script');
+    script.src = 'rive/rive.js'; script.onload = () => done(window.rive); script.onerror = () => fail(new Error('rive.js did not load'));
+    document.head.append(script);
+  });
 
-  function createCharacter(canvas) {
+  async function createCharacter(canvas) {
+    const { Rive, RuntimeLoader, Layout, Fit, Alignment } = window.rive || await getRive();
+    Rive.suppressDeprecationWarnings = ['state-machine-inputs'];
+    RuntimeLoader.setWasmUrl('rive/rive.wasm');
     return new Promise((ready, fail) => {
       const player = new Rive({
         src: FILE, canvas, stateMachine: MACHINE, autoplay: true,

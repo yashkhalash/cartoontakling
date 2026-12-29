@@ -36,8 +36,13 @@ const CHEERFUL = new Set(['Celebrate', 'Happy', 'Dance', 'Laugh', 'Clap', 'Surpr
 const anyOf = list => list[Math.floor(Math.random() * list.length)];
 
 export async function createCharacter3D(canvas, { meanings, letter }) {
-  const info = await (await fetch(new URL('mascot_clips.json', import.meta.url))).json();
-  const mascot = await Mascot.load(new URL('mascot.glb', import.meta.url).href, info);
+  const get = async file => {
+    const reply = await fetch(new URL(file, import.meta.url));
+    if (!reply.ok) throw new Error(`${file} did not load (${reply.status})`);
+    return reply;
+  };
+  const [info, model] = await Promise.all([get('mascot_clips.json').then(r => r.json()), get('mascot.glb').then(r => r.arrayBuffer())]);
+  const mascot = await Mascot.load(model, info);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 

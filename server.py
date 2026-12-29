@@ -1,7 +1,9 @@
 """Milestone 3: a live call with the cartoon character. Needs only Python, no packages. Runs without keys too."""
 
 import base64
+import gzip
 import hmac
+import io
 import json
 import os
 import sys
@@ -18,6 +20,17 @@ from voice import MAX_LETTERS, RECORDED, ROOT, Voice, VoiceError, read_env
 WEB = Path(__file__).resolve().parent / "web"
 MAX_BODY = 20_000
 MAX_SOUND = 2_000_000
+PACKED = {".glb", ".js", ".json", ".riv", ".wasm"}  # files that get much smaller when they are sent compressed
+# What each character needs, so the browser can fetch all of it at once instead of finding one file after another.
+MODULE, SCRIPT, DATA = "as=script; crossorigin", "as=script", "as=fetch; crossorigin"
+EARLY = {
+    "blender": {
+        "blender/mascot.glb": DATA, "blender/mascot_clips.json": DATA, "blender/character3d.js": MODULE, "blender/mascot.js": MODULE,
+        "elvo/three/three.module.min.js": MODULE, "elvo/three/three.core.min.js": MODULE,
+        "elvo/three/loaders/GLTFLoader.js": MODULE, "elvo/three/utils/BufferGeometryUtils.js": MODULE,
+    },
+    "rive": {"rive/rive.js": SCRIPT, "rive/rive.wasm": DATA, "character.riv": DATA},
+}
 
 
 class Public:
@@ -79,6 +92,23 @@ def riva_animation(path=ROOT / ".env"):
     return {"true": True, "false": False}.get(value.strip().lower())
 
 
+packed, packing = {}, threading.Lock()
+
+
+def pack(path):
+    """The file compressed. It is kept in memory, so this is done once for each version of the file."""
+    with packing:
+        changed = path.stat().st_mtime_ns
+        if packed.get(path, (None,))[0] != changed:
+            packed[path] = changed, gzip.compress(path.read_bytes(), 6)
+        return packed[path][1]
+
+
+def early_files():
+    """The files of the character that the home page shows first."""
+    return EARLY["blender" if riva_animation() is False else "rive"]
+
+
 class Handler(SimpleHTTPRequestHandler):
     timeout = 60  # seconds without any data, so a stuck visitor does not hold the server
     # Set here because Windows can report the wrong type for some of these.
@@ -95,11 +125,35 @@ class Handler(SimpleHTTPRequestHandler):
         self.voice, self.brain, self.ears = voice, brain, ears
         super().__init__(*args, **kwargs)
 
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        if code in (200, 304) and self.command == "GET" and self.path.partition("?")[0] in ("/", "/index.html"):
+            self.send_header("Link", ", ".join(f"<{file}>; rel=preload; {kind}" for file, kind in early_files().items()))
+
     def end_headers(self):
         # The browser asks each time if a file has changed, so it never mixes old and new files of the page.
         if self.command in ("GET", "HEAD") and not self.path.startswith("/api/"):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
+
+    def send_head(self):
+        """Sends the big files compressed when the browser can read that. Everything else goes the usual way."""
+        path = Path(self.translate_path(self.path))
+        coding = self.headers.get("Accept-Encoding", "").lower().replace(" ", "").split(",")
+        if path.suffix not in PACKED or "gzip" not in coding or not path.is_file():
+            return super().send_head()
+        changed = self.date_time_string(path.stat().st_mtime)
+        same = self.headers.get("If-Modified-Since") == changed  # the browser still has this version
+        body = b"" if same else pack(path)
+        self.send_response(304 if same else 200)
+        if not same:
+            self.send_header("Content-Type", self.guess_type(str(path)))
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Last-Modified", changed)
+        self.end_headers()
+        return None if same else io.BytesIO(body)
 
     def locked(self):
         """Asks for the password and gives True if the visitor has not sent it."""
@@ -240,6 +294,8 @@ if __name__ == "__main__":
         print(f"Listening: {'Inworld' if ears.inworld_key else 'ElevenLabs' if ears.scribe_key else 'Groq' if ears.key else 'no key'}.")
         print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")
         print(f"Online at https://{public.domain}, with a password." if public else f"Open http://localhost:{port} in your browser. Press Ctrl+C to stop.")
+        # Compressed now, so the first child does not wait for it.
+        threading.Thread(target=lambda: [pack(WEB / file) for file in early_files()], daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
