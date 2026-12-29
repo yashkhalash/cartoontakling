@@ -177,13 +177,14 @@
 
   // ---- live call
 
-  const TICK = 50, SPEECH = 100, PAUSE = 900, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
+  const TICK = 50, SPEECH = 100, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
+  const PAUSE = 500; // milliseconds of quiet before the words are sent. A child who goes on while they are being read is still heard as one, see watchCutIn
   const VOICE = 0.5; // how clear a voice must be, from 0 to 1. Higher ignores more noise, but may miss a soft voice
   const SOFTEST = 0.003; // the quietest sound that can be a child talking. Many microphones are soft, so noise is told by its pitch instead
   const READY = 'Just talk, I am listening'; // shown while Elvo waits for the child, so nobody looks for a button
   let call = null, history = [], turn = null;
   let mic = null; // { stream, meter, muted, levels, floor, near, leak, tape, length }: tape holds the last seconds of sound, near is how loud the child was
-  let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age }. from is its place on the tape
+  let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age, loud, run }. from is its place on the tape, run counts the ticks with a voice in a row
   let cutIn = null; // the same, while the child may be starting to talk over the character
   let hearing = null; // what is being turned into text now
   let holding = null; // what is said while "Hold to talk" is pressed, like ear
@@ -328,7 +329,7 @@
     dropCutIn();
     if ($('state').textContent !== READY) { setMode('listening'); $('state').textContent = READY; }
   }
-  function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0, loud: 0 }; }
+  function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0, loud: 0, run: 0 }; }
   function startsNow(talk) { talk.from = Math.max(0, mic.length - BEFORE / 1000 * sound.sampleRate); } // a little earlier, for the first letter
 
   // The tape from one place until now, as a WAV file. 16,000 samples a second are enough for speech.
@@ -456,7 +457,11 @@
     if (holding) { holding.age += TICK; holding.loud = Math.max(holding.loud, level); if (holding.age >= LONGEST) holdEnd(); return; }
     if (!ear) return watchCutIn(level);
     ear.age += TICK;
-    if (hearsVoice(level)) { if (!ear.spoken) startsNow(ear); ear.spoken += TICK; ear.quiet = 0; ear.loud = Math.max(ear.loud, level); } else ear.quiet += TICK;
+    if (hearsVoice(level)) {
+      if (!ear.spoken) startsNow(ear);
+      ear.spoken += TICK; ear.loud = Math.max(ear.loud, level);
+      if (++ear.run > 1) ear.quiet = 0; // one short blip of noise does not start the pause again
+    } else { ear.run = 0; ear.quiet += TICK; }
     const enough = ear.spoken >= SPEECH;
     if (enough && (ear.quiet >= PAUSE || ear.age >= LONGEST)) { const mine = ear; ear = null; return hear(mine); }
     if (!enough && ear.quiet >= PAUSE) ear.spoken = 0; // a click or a bump
