@@ -372,14 +372,16 @@
   // Louder than the room, not much further away than the child who was heard before, and a voice.
   function hearsVoice(level) {
     mic.near *= 0.997; // forgotten in about 20 seconds, so a quieter child is heard too
-    return level > Math.max(SOFTEST, mic.floor * 2.5, mic.near * 0.2) && isVoice(mic.meter);
+    // The room still sounds of Elvo for a moment after it stops, so that is not taken for the child.
+    return level > Math.max(SOFTEST, mic.floor * 2.5, mic.near * 0.2, echo * mic.leak * 2) && isVoice(mic.meter);
   }
 
   // Lets the child talk over the character, or go on talking while it thinks.
   function watchCutIn(level) {
     if (!call?.connected || !mic || mic.muted || holding || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
     // The microphone may still hear the character. How much differs between computers, so it is measured while it talks.
-    const loud = level > Math.max(0.012, mic.floor * 2.5, echo * mic.leak * 2);
+    // While Elvo only thinks there is nothing to talk over, so a soft voice that goes on after a pause is heard too.
+    const loud = level > Math.max(speech?.sources.length ? 0.012 : SOFTEST, mic.floor * 2.5, echo * mic.leak * 2);
     if (echo > 0.05 && !loud) mic.leak = Math.max(0.03, level / echo, mic.leak * 0.97);
     if (loud && hearsVoice(level)) {
       if (!cutIn) {
