@@ -319,7 +319,7 @@ Drag the Blender character, also during a call, to turn it all the way round or 
 
 Under **Moves, moods and speech test**, **Test with** switches the character, and **Play all moves** plays every Blender clip once, in about two minutes. **Back** returns to Rive.
 
-It is about 3.7 MB, plus three.js, and starts loading when **Tap to call** is pressed. After changing the model in Blender, copy the new `mascot.glb` (and `mascot_clips.json`, if clips changed) to `web/blender/`.
+It is about 3.7 MB, sent compressed as 1.7 MB, plus three.js. With `RIVA_ANIMATION=false` it starts loading with the page, and an animated face shows until it is ready. With the empty setting it starts loading when **Tap to call** is pressed. If its files get other names, change `EARLY` in `server.py` too. After changing the model in Blender, copy the new `mascot.glb` (and `mascot_clips.json`, if clips changed) to `web/blender/`.
 
 ## The still 3D model
 
