@@ -205,7 +205,8 @@ class SettingsTest(unittest.TestCase):
             self.assertRegex(script, rf"MOUTHS = .*\b{shape}: ")
 
     def test_language(self):
-        for text, language in {"Bonjour, comment vas-tu ?": "fr", "Hello, how are you?": "en", "The cat is on the mat": "en", "It's Tom's, don't go!": "en", "J'aime les chats": "fr", "Quelle belle fusée !": "fr", "كيف حالك": "ar", "123": "en"}.items():
+        for text, language in {"Bonjour, comment vas-tu ?": "fr", "Hello, how are you?": "en", "The cat is on the mat": "en", "It's Tom's, don't go!": "en", "J'aime les chats": "fr", "Quelle belle fusée !": "fr", "كيف حالك": "ar", "123": "en",
+                               "Le petit lapin mange trois pommes rouges.": "fr", "Mon chien dort dans le jardin": "fr", "Pomme rouge": "fr", "My son is six": "en", "Pour the water": "en"}.items():
             with self.subTest(text):
                 self.assertEqual(language_of(text), language)
 

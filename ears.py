@@ -110,13 +110,11 @@ class Ears:
             raise VoiceError(*problem("Inworld", error)) from None
         if not any(c.isalnum() for c in text) or INVENTED.search(text):
             return {"text": "", "language": ""}
-        # Inworld does not tell the language, so it is seen from the words. One or two words that could be either
+        # Inworld does not tell the language, so it is seen from the words. Words that could be either
         # count as the language the child spoke before.
-        language = NAMES[self.only or language_of(text)]
+        language = NAMES[self.only or language_of(text, "fr" if before == "French" else "en")]
         if "ar" in self.tries and scripts(text) == {"ARABIC"}:
             language = "Arabic"  # sometimes it writes Arabic with Persian letters
-        if language == "English" and before == "French" and len(text.split()) <= 2:
-            language = before
         return {"text": text, "language": language}
 
     # ---- ElevenLabs Scribe

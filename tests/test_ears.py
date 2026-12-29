@@ -136,7 +136,8 @@ class EarsTest(unittest.TestCase):
 
     def test_inworld(self):
         for text, before, language in (("How are you?", "", "English"), ("J'aime les chats", "", "French"), ("مرحبا", "French", "Arabic"), ("Chat", "French", "French"),
-                                       ("Chat", "", "English"), ("The cat is here", "French", "English"), ("", "", ""), ("...", "", ""), ("Thanks for watching!", "", "")):
+                                       ("Chat", "", "English"), ("Thank you", "French", "English"), ("Le petit lapin mange trois pommes rouges.", "", "French"),
+                                       ("The cat is here", "French", "English"), ("", "", ""), ("...", "", ""), ("Thanks for watching!", "", "")):
             with self.subTest(text, before=before):
                 heard = self.inworld(text).hear(b"RIFF" + bytes(20) + (22050).to_bytes(4, "little") + bytes(20), "audio/wav", before)
                 self.assertEqual(heard, {"text": text if language else "", "language": language})

@@ -115,19 +115,35 @@ def open_url(request, timeout, connect=HTTPSConnection):
 
 # ---- language
 
-FRENCH = set("je tu il elle nous vous le la les un une des du de et est es suis sont que qui quoi pourquoi comment quel quelle bon bonne bien "
-             "bonjour salut coucou merci oui non avec pour dans mon ma mes ton ta tes toi moi bravo ne pas si ou en deux trois quatre cinq tout aussi".split())
+# Common words of children's talk. Words that are written the same in both languages (chat, orange, six, table) are in neither list.
+FRENCH = set("""je tu il elle ils elles nous vous le la les un une des du de et est es suis sont sommes que qui quoi pourquoi comment quel quelle
+    quand combien bon bonne bien bonjour bonsoir salut coucou merci oui non avec sans pour dans sur sous chez mon ma mes ton ta tes sa ses notre votre
+    leur toi moi lui eux bravo ne pas si ou en au aux ce cette ces ici mais donc car jamais toujours encore beaucoup peu trop plus moins tout tous toute
+    toutes aussi ai avons avez ont avait vais va vas allons allez vont fais fait faire peux peut veux veut vouloir sais sait aime aimes aimer
+    mange manges manger boit boire joue joues jouer dors dort dormir vois voir regarde parle parler dit dis dire lis lire compte compter raconte
+    deux trois quatre cinq sept huit neuf dix onze douze vingt rouge rouges bleu bleue bleus vert verte verts jaune jaunes noir noire blanc blanche
+    petit petite petits petites grand grande grands grandes gros grosse beau belle joli jolie gentil content contente triste chien chiens chats lapin
+    lapins oiseau oiseaux poisson poissons cheval vache souris ours pomme pommes banane fraise pain lait eau maman papa soeur ami amie amis maison jardin
+    jouet jouets livre livres soleil lune fleur fleurs arbre mer jour nuit matin soir demain hier histoire chanson couleur couleurs travail""".split())
+ENGLISH = set("""i you he she it we they the an and is are am was were be been this that these those what who why how when where which my your his her
+    our their its me him them us to of in at for with from by not no yes do does did don can could will would want have has had like likes love go goes
+    going went see look tell say said know think play plays eat eats sleep read make let get give please thank thanks hello hi hey okay good bad big
+    small little one two three four five seven eight nine ten red blue green yellow black white dog dogs cat cats rabbit bird birds fish horse cow bear
+    apple apples water milk bread mom mum dad mommy daddy sister brother friend friends house home school book toy sun moon tree sky day night today
+    tomorrow story song color colour happy sad funny very there here because but so just some all more about""".split())
 
 
-def language_of(text):
-    """The language as "en", "fr", "ar", "hi" or "gu". French is told from its common words and accents, and other text counts as English."""
+def language_of(text, unsure="en"):
+    """The language as "en", "fr", "ar", "hi" or "gu". French and English are told apart by their common words, and French also by its accents.
+    unsure is the answer when neither has more, as in "Chat" or "Orange"."""
     if text in RECORDED:
         return RECORDED[text]
     text = text.lower().replace("’", "'")
+    text, short = re.subn(r"\b(?:[cdjlmnst]|qu)'(?=\w)", " ", text)  # c'est, j'aime
     words = re.findall(r"[^\W\d_]+", text)
-    known = sum(word in FRENCH or bool(set(word) & set("éèêàçùœ")) for word in words)
-    known += len(re.findall(r"\b(?:[cdjlmnst]|qu)'(?=\w)", text))  # c'est, j'aime
-    return detect_language(text) or ("fr" if known * 3 >= len(words) > 0 else "en")
+    french = short + sum(word in FRENCH or bool(set(word) & set("éèêàçùœ")) for word in words)
+    english = sum(word in ENGLISH for word in words)
+    return detect_language(text) or ("fr" if french > english else "en" if english > french else unsure)
 
 
 def detect_language(text):
