@@ -367,7 +367,7 @@ class ApiTest(VoiceCase):
         with urlopen(self.address + "/api/status") as reply:
             status = json.load(reply)
             self.assertIn(status.pop("riva_animation"), (True, False, None))  # from this computer's .env
-            self.assertEqual(status, {"demo": True, "chat_demo": True, "max": 300, "voice": "ElevenLabs", "letters": {"bought": 0, "recorded": 0}})
+            self.assertEqual(status, {"demo": True, "chat_demo": True, "max": 300, "voice": "ElevenLabs", "letters": {"bought": 0, "recorded": 0}, "languages": ["en", "hi", "gu"]})
         for path in ("/.env", "/../.env", "/%2e%2e/.env.example", "/../voice.py"):
             with self.subTest(path), self.assertRaises(HTTPError) as caught:
                 urlopen(self.address + path)

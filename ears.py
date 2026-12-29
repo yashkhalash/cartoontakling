@@ -65,37 +65,54 @@ class Ears:
         """languages: with one, the listening service is told it, which is surest and never asked twice."""
         if not languages or set(languages) - {"en", *TRY}:
             raise ValueError(f"APP_LANGUAGES must be a list of: {', '.join(['en', *TRY])}.")
+        self.languages = tuple(languages)
         self.only = languages[0] if len(languages) == 1 else None
         self.tries = {} if self.only else {code: TRY[code] for code in languages if code in TRY}
         self.key, self.send, self.scribe_key, self.clock = key, send, scribe_key, clock
         self.inworld_key = inworld_key  # with it, Inworld listens instead of ElevenLabs
         self.resting = 0  # when to try the first service again after a failure
 
-    def hear(self, sound, kind, before=""):
-        """Gives {"text", "language"}. The text is empty when nobody spoke. before is the language the child spoke last."""
+    def hear(self, sound, kind, before="", only=None):
+        """Gives {"text", "language"}. The text is empty when nobody spoke. before is the language the child spoke last.
+        only is the code of the language chosen for the call: then the words are always taken as that language."""
+        only = self.only or (only if only in self.languages else None)
         if kind not in KINDS or not sound:
             raise VoiceError("The recording could not be read. Type instead.", 400)
         if not (self.key or self.scribe_key or self.inworld_key):
             raise VoiceError("I cannot hear yet. Add your ElevenLabs, Inworld or Groq key, or type instead.", 400)
         if (self.inworld_key or self.scribe_key) and (not self.key or self.clock() >= self.resting):
             try:
-                return self._inworld(sound, kind, before) if self.inworld_key else self._scribe(sound, kind, before)
+                if self.inworld_key:
+                    return self._certain(self._inworld(sound, kind, before, only), sound, kind, only)
+                return self._scribe(sound, kind, before, only)
             except VoiceError as error:
                 if not self.key:
                     raise
                 self.resting = self.clock() + 60
                 print(f"{'Inworld' if self.inworld_key else 'ElevenLabs'} could not listen, so Groq does: {error}")
-        return self._whisper(sound, kind)
+        return self._whisper(sound, kind, only)
 
     # ---- Inworld
 
-    def _inworld(self, sound, kind, before):
+    def _certain(self, heard, sound, kind, only):
+        """Inworld takes a language only as a hint, so it sometimes writes English as French words. When its words are not in
+        the language of the call, Whisper is asked, which can be told the language."""
+        if only and heard["text"]:
+            if self.key and language_of(heard["text"], only) != only:
+                try:
+                    heard = self._whisper(sound, kind, only)
+                except VoiceError as error:
+                    print(f"Groq could not check the language: {error}")
+            heard["language"] = NAMES[only] if heard["text"] else ""
+        return heard
+
+    def _inworld(self, sound, kind, before, only=None):
         config = {"modelId": INWORLD, "audioEncoding": "AUTO_DETECT", "numberOfChannels": 1}
         if kind == "audio/wav" and len(sound) > 44:
             config |= {"audioEncoding": "LINEAR16", "sampleRateHertz": int.from_bytes(sound[24:28], "little")}
         # After Arabic, the hint keeps unclear Arabic from being written in Latin letters. In our test it did not harm
         # English or French, but their hints made Arabic worse, so those are not sent.
-        if hint := self.only or ("ar" if before == "Arabic" and "ar" in self.tries else None):
+        if hint := only or ("ar" if before == "Arabic" and "ar" in self.tries else None):
             config["language"] = hint
         body = json.dumps({"transcribeConfig": config, "audioData": {"content": base64.b64encode(sound).decode()}}).encode()
         try:
@@ -112,17 +129,17 @@ class Ears:
             return {"text": "", "language": ""}
         # Inworld does not tell the language, so it is seen from the words. Words that could be either
         # count as the language the child spoke before.
-        language = NAMES[self.only or language_of(text, "fr" if before == "French" else "en")]
-        if "ar" in self.tries and scripts(text) == {"ARABIC"}:
+        language = NAMES[only or language_of(text, "fr" if before == "French" else "en")]
+        if not only and "ar" in self.tries and scripts(text) == {"ARABIC"}:
             language = "Arabic"  # sometimes it writes Arabic with Persian letters
         return {"text": text, "language": language}
 
     # ---- ElevenLabs Scribe
 
-    def _scribe(self, sound, kind, before):
-        first = self._ask_scribe(sound, kind, self.only)
+    def _scribe(self, sound, kind, before, only=None):
+        first = self._ask_scribe(sound, kind, only)
         text, language, score, share = first
-        if text and self.tries and (score < SURE or share < 0.9 and language != "English"):
+        if text and self.tries and not only and (score < SURE or share < 0.9 and language != "English"):
             with ThreadPoolExecutor(len(self.tries)) as pool:
                 others = list(pool.map(lambda code: self._try(sound, kind, code), self.tries))
             # An answer in another script than the one asked for did not fit. English words in it are normal.
@@ -166,8 +183,8 @@ class Ears:
 
     # ---- Whisper on Groq
 
-    def _whisper(self, sound, kind):
-        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"} | ({"language": self.only} if self.only else {}), f"speech.{KINDS[kind]}", sound, kind)
+    def _whisper(self, sound, kind, only=None):
+        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"} | ({"language": only} if only else {}), f"speech.{KINDS[kind]}", sound, kind)
         try:
             request = Request(API, body, {
                 "Content-Type": content_type, "Authorization": f"Bearer {self.key}", "User-Agent": "cartoon-chat/1.0",

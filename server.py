@@ -173,7 +173,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         if self.path == "/api/status":
-            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation()})
+            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation(), "languages": self.ears.languages})
         else:
             super().do_GET()
 
@@ -200,7 +200,7 @@ class Handler(SimpleHTTPRequestHandler):
             if listening:
                 if problem := self.over_limit():
                     return self.reply(429, {"error": problem})
-                return self.answer(lambda: self.ears.hear(data, self.headers.get_content_type(), self.headers.get("X-Language", "")))
+                return self.answer(lambda: self.ears.hear(data, self.headers.get_content_type(), self.headers.get("X-Language", ""), self.headers.get("X-Only")))
             data = json.loads(data)
             name, kind = ("text", str) if self.path == "/api/speak" else ("messages", list)
             if not isinstance(data[name], kind):

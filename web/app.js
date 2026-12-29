@@ -19,6 +19,8 @@
   const QUIET = [45000, 180000]; // milliseconds without a word before each of the two waiting lines
   const WORKING = [120000, 300000]; // the same while the child does the exercise of a lesson
   const CODES = { English: 'en', French: 'fr', Arabic: 'ar', Hindi: 'hi', Gujarati: 'gu' };
+  const OWN = { en: 'English', fr: 'Français', ar: 'العربية', hi: 'हिन्दी', gu: 'ગુજરાતી' }; // each language in its own words
+  let lang = 'en', languages = ['en']; // the language chosen for the call, and the ones to choose from. The call stays in it, so English is never taken for French
   const RESTS = [5, 12, 25]; // seconds of quiet after a line: the first time through the list, the second, and later
   let sound = null, speech = null, resting = ''; // audio player, the line being fetched or played, the note between lines
 
@@ -305,7 +307,7 @@
     quiet(); wakeSound(); bubble('child', text);
     if (meansStop(text)) return listen();
     if (lessons.hears(text)) return; // an answer that is known here, without the AI
-    const lesson = lessons.wanted(text, LESSONS, CODES[language] || navigator.language.slice(0, 2));
+    const lesson = lessons.wanted(text, LESSONS, CODES[language] || lang);
     if (lesson) return startLesson(lesson);
     const about = lessons.about(); // sent only with this question, so the chat stays short
     const messages = [...history, ...(about ? [{ role: 'assistant', text: about }] : []), { role: 'user', text }].slice(-12);
@@ -399,18 +401,18 @@
 
   async function hear(talk, held = false) {
     hearing = talk; lowerHand();
-    const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal, { 'X-Language': tongue }));
+    const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal, { 'X-Language': tongue, 'X-Only': lang }));
     if (hearing === talk) hearing = null;
     if (!heard) return;
     if (!heard.text) { listen(); if (held) note('I did not hear you. Please say it again.'); return; }
     if (mic) mic.near = Math.max(mic.near, talk.loud);
-    tongue = heard.language || tongue; $('tongue').textContent = heard.language; $('tongue').hidden = !heard.language;
+    tongue = heard.language || tongue;
     ask(heard.text, heard.language);
   }
 
   // ---- lessons, see lessons.js
   let lessons = null;
-  const language = () => CODES[tongue] || navigator.language.slice(0, 2);
+  const language = () => CODES[tongue] || lang;
   function pickLesson() {
     if (!call?.connected) return;
     quiet(); note(); // no talking behind the question
@@ -533,7 +535,7 @@
     const mine = ++inviting, home = () => mine === inviting && $('stage').dataset.view === 'home' && !call;
     const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
     const canSpeak = () => voice && (clicked || sound.state === 'running');
-    const words = LINES.invite[navigator.language.slice(0, 2)] || LINES.invite.en;
+    const words = LINES.invite[lang] || LINES.invite.en;
     $('invite').textContent = ''; wakeSound(); await wait(pause);
     while (home()) {
       if (document.hidden) { await wait(0.5); continue; }
@@ -575,15 +577,15 @@
     const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
     stayAwake();
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
-    $('clock').textContent = 'Calling'; $('tongue').hidden = true;
-    tongue = { fr: 'French', ar: 'Arabic', hi: 'Hindi', gu: 'Gujarati' }[navigator.language.slice(0, 2)] || ''; // the language of the hello
+    $('clock').textContent = 'Calling';
+    tongue = Object.keys(CODES).find(name => CODES[name] === lang); showTongue();
     setMode('idle'); setMood('happy'); startRinging();
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
     mine.connected = true; stopRinging(); $('stage').classList.add('answered'); answerTone(); navigator.vibrate?.(60);
     const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
     clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK)];
-    const [hello] = LINES.hello[navigator.language.slice(0, 2)] || LINES.hello.en;
+    const [hello] = LINES.hello[lang] || LINES.hello.en;
     history = [{ role: 'assistant', text: hello }];
     bubble('friend', hello); character.gesture('wave');
     if (problem) typing(true);
@@ -619,6 +621,17 @@
     fullBody = !fullBody;
     $('stage').classList.toggle('full', fullBody);
     $('zoom').textContent = fullBody ? 'Close up' : 'Full body';
+  }
+
+  function showTongue() { $('tongue').textContent = OWN[lang]; $('tongue').disabled = languages.length < 2; press('language', lang); }
+  function setLanguage(code) {
+    lang = code; tongue = Object.keys(CODES).find(name => CODES[name] === code); showTongue();
+    try { localStorage.setItem('language', code); } catch { /* not allowed: only for this visit */ }
+  }
+  // In a call, a tap on the language goes to the next one.
+  function nextLanguage() {
+    setLanguage(languages[(languages.indexOf(lang) + 1) % languages.length]);
+    if (call?.connected) { quiet(); listen(); }
   }
 
   function typing(open) { $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); if (open) $('question').focus(); }
@@ -708,6 +721,12 @@
     say: text => { ear = null; return sayFixed(text); },
     gesture: name => { setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); },
   });
+  if (status.languages?.length) languages = status.languages.filter(code => OWN[code]);
+  let before; try { before = localStorage.getItem('language'); } catch { /* not allowed */ }
+  lang = [before, navigator.language.slice(0, 2), 'en'].find(code => languages.includes(code)) || languages[0];
+  addButtons('language', Object.fromEntries(languages.map(code => [code, OWN[code]])), code => { setLanguage(code); if (!character) return; inviting++; stopSpeech(); line = 0; wakeSound(); clicked = true; invite(0.2); });
+  for (const b of $('language').children) b.lang = b.dataset.name;
+  $('language').hidden = languages.length < 2; showTongue(); $('tongue').onclick = nextLanguage;
   const only = { true: 'rive', false: 'blender' }[status.riva_animation];
   $('engine').parentElement.hidden = Boolean(only);
   try {

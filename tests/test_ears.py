@@ -122,10 +122,11 @@ class EarsTest(unittest.TestCase):
             Ears(languages=("en", "xx"))
 
     def inworld(self, *answers, key="", **more):
-        self.requests, answers = [], list(answers)
+        self.requests, self.backup, answers = [], [], list(answers)
 
         def send(request, timeout):
             if "groq" in request.full_url:
+                self.backup.append(request)
                 return io.BytesIO(b'{"text": "from groq", "language": "english"}')
             self.requests.append(request)
             answer = answers.pop(0)
@@ -153,6 +154,19 @@ class EarsTest(unittest.TestCase):
         for before, hint in (("Arabic", "ar"), ("French", None), ("", None)):
             self.inworld("Hello", languages=("en", "fr", "ar")).hear(b"x", "audio/webm", before)
             self.assertEqual(json.loads(self.requests[0].data)["transcribeConfig"].get("language"), hint)
+
+    def test_language_of_the_call(self):
+        for text, only, groq, language in (("Il m'est donc très excité.", "en", True, "English"), ("I am very excited.", "en", False, "English"), ("Orange", "fr", False, "French"),
+                                           ("Il m'est donc très excité.", "fr", False, "French"), ("Je suis content", "ar", True, "Arabic"), ("Bonjour", "xx", False, "French")):
+            with self.subTest(text, only=only):
+                heard = self.inworld(text, key=KEY, languages=("en", "fr", "ar")).hear(b"x", "audio/webm", "", only)
+                self.assertEqual(heard, {"text": "from groq" if groq else text, "language": language})
+                self.assertEqual(json.loads(self.requests[0].data)["transcribeConfig"].get("language"), only if only != "xx" else None)
+                self.assertEqual(len(self.backup), 1 if groq else 0)
+                if groq:  # Whisper is told the language
+                    self.assertIn(f'name="language"\r\n\r\n{only}\r\n'.encode(), self.backup[0].data)
+        heard = self.inworld("Il m'est donc très excité.", languages=("en", "fr")).hear(b"x", "audio/webm", "", "en")  # nobody to ask
+        self.assertEqual(heard["language"], "English")
 
     def test_inworld_problems(self):
         failed = lambda code: HTTPError("", code, "", {}, io.BytesIO(b"secret-inworld"))
