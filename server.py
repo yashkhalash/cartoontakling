@@ -269,8 +269,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True  # Stop was pressed before the answer came
 
 
+class Server(ThreadingHTTPServer):
+    # New connections that may wait. Python's own number is 5: when many visitors came at once, the others were dropped and got stuck.
+    request_queue_size = 1024
+
+
 def make_server(port, voice=None, brain=None, ears=None, public=None):
-    return ThreadingHTTPServer(("0.0.0.0" if public else "127.0.0.1", port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain or Brain(), ears=ears or Ears(), public=public))
+    return Server(("0.0.0.0" if public else "127.0.0.1", port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain or Brain(), ears=ears or Ears(), public=public))
 
 
 if __name__ == "__main__":

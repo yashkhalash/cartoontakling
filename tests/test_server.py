@@ -3,6 +3,7 @@
 import gzip
 import os
 import re
+import socket
 import sys
 import tempfile
 import threading
@@ -78,6 +79,18 @@ class ServerTest(unittest.TestCase):
                     self.assertTrue((WEB / file).is_file(), file)
         with urlopen(self.address + "/app.js") as reply:
             self.assertIsNone(reply.headers["Link"])
+
+    def test_many_visitors_at_once(self):
+        visitors = []
+        self.addCleanup(lambda: [visitor.close() for visitor in visitors])
+        self.server.shutdown()  # nobody is served yet, so all of them wait
+        for _ in range(100):
+            visitors.append(socket.create_connection(self.server.server_address, timeout=2))
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        for visitor in visitors:
+            visitor.sendall(b"GET /health HTTP/1.0\r\n\r\n")
+        for visitor in visitors:
+            self.assertIn(b" 200 ", visitor.recv(100))
 
     def test_character_is_a_rive_file(self):
         with urlopen(self.address + "/character.riv") as reply:
