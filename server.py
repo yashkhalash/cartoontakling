@@ -11,9 +11,9 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from brain import Brain
-from ears import GROQ, KINDS, Ears
-from voice import MAX_LETTERS, ROOT, Voice, VoiceError, read_env
+from brain import MOODS, Brain
+from ears import DEFAULT, GROQ, KINDS, Ears
+from voice import MAX_LETTERS, RECORDED, ROOT, Voice, VoiceError, read_env
 
 WEB = Path(__file__).resolve().parent / "web"
 MAX_BODY = 20_000
@@ -68,9 +68,8 @@ class Public:
 
 
 def is_fixed(text):
-    """True for a whole line written in the page, so strangers cannot have their own words saved."""
-    page = (WEB / "app.js").read_text("utf-8")
-    return any(f"{quote}{text}{quote}" in page for quote in "'\"")
+    """True for a line that is written in our own files, so strangers cannot have their own words saved."""
+    return " ".join(text.split()) in RECORDED
 
 
 def riva_animation(path=ROOT / ".env"):
@@ -120,7 +119,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         if self.path == "/api/status":
-            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "riva_animation": riva_animation()})
+            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation()})
         else:
             super().do_GET()
 
@@ -128,7 +127,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         routes = {
-            "/api/speak": lambda data, keep: self.voice.speak(data["text"], keep),
+            "/api/speak": lambda data, keep: self.voice.speak(data["text"], keep, data.get("mood") if data.get("mood") in MOODS else "happy"),
             "/api/chat": lambda data: self.brain.reply(data["messages"], data.get("language")),
         }
         listening = self.path == "/api/listen"
@@ -223,13 +222,22 @@ def make_server(port, voice=None, brain=None, ears=None, public=None):
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "8000"))
     try:
-        public = Public.from_env()
+        public, voice, brain = Public.from_env(), Voice.from_env(), Brain.from_env()
+        setting = lambda name: os.getenv(name) or read_env(ROOT / ".env").get(name, "")
+        languages = tuple(code.strip().lower() for code in setting("APP_LANGUAGES").split(",") if code.strip()) or DEFAULT
+        # Who listens does not depend on who speaks. Groq is the backup of both.
+        eleven = setting("ELEVEN_LISTENING").strip().lower()
+        if eleven not in ("true", "false", ""):
+            raise ValueError("ELEVEN_LISTENING must be true or false.")
+        inworld = setting("INWORLD_API_KEY") if eleven == "false" else ""
+        if eleven == "false" and not inworld:
+            raise ValueError("ELEVEN_LISTENING=false needs INWORLD_API_KEY.")
+        ears = Ears(next((key for service, key in brain.services if service is GROQ), ""), scribe_key=setting("ELEVENLABS_API_KEY"), languages=languages, inworld_key=inworld)
     except ValueError as error:
         sys.exit(f"Not started. {error}")
-    voice, brain = Voice.from_env(), Brain.from_env()
-    ears = Ears(next((key for service, key in brain.services if service is GROQ), ""), scribe_key=voice.key)
     with make_server(port, voice, brain, ears, public) as server:
-        print("Demo mode: add your ElevenLabs key to .env for a real voice." if voice.demo else "ElevenLabs key found.")
+        print(f"Demo mode: add your {voice.speaker.company} key to .env for a real voice." if voice.demo else f"Voice: {voice.speaker.company}, {voice.speaker.model}.")
+        print(f"Listening: {'Inworld' if ears.inworld_key else 'ElevenLabs' if ears.scribe_key else 'Groq' if ears.key else 'no key'}.")
         print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")
         print(f"Online at https://{public.domain}, with a password." if public else f"Open http://localhost:{port} in your browser. Press Ctrl+C to stop.")
         try:

@@ -1,5 +1,6 @@
-"""Turns the child's recorded speech into text, and detects the language from the sound: ElevenLabs Scribe, else Whisper on Groq."""
+"""Turns the child's recorded speech into text, and detects the language from the sound: ElevenLabs Scribe or Inworld, else Whisper on Groq."""
 
+import base64
 import json
 import re
 import time
@@ -9,7 +10,8 @@ from urllib.error import HTTPError
 from urllib.request import Request
 
 from brain import SERVICES, explain, scripts
-from voice import MAX_LETTERS, VoiceError, open_url
+from speakers import problem
+from voice import MAX_LETTERS, VoiceError, language_of, open_url
 from voice import explain as explain_elevenlabs
 
 GROQ = next(service for service in SERVICES if service.name == "Groq")
@@ -17,6 +19,9 @@ API = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODEL = "whisper-large-v3-turbo"  # only the backup: in our test it often took short Hindi and Gujarati for other languages
 SCRIBE_API = "https://api.elevenlabs.io/v1/speech-to-text"
 SCRIBE = "scribe_v2"
+INWORLD_API = "https://api.inworld.ai/stt/v1/transcribe"
+INWORLD = "inworld/inworld-stt-1.5"
+NAMES = {"en": "English", "fr": "French", "ar": "Arabic", "hi": "Hindi", "gu": "Gujarati"}
 LANGUAGES = {
     "eng": "English", "hin": "Hindi", "guj": "Gujarati", "mar": "Marathi", "ben": "Bengali", "pan": "Punjabi", "tam": "Tamil", "tel": "Telugu",
     "kan": "Kannada", "mal": "Malayalam", "urd": "Urdu", "ori": "Odia", "asm": "Assamese", "nep": "Nepali", "snd": "Sindhi", "spa": "Spanish",
@@ -27,7 +32,8 @@ LANGUAGES = {
 }
 # Short Hindi and Gujarati are easily taken for another language. When the first answer is in doubt, both are tried,
 # and the one that fits the sound best wins. The scores are average log probabilities: 0 is certain.
-TRY = {"hi": ("Hindi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI")}  # name and script
+TRY = {"hi": ("Hindi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI"), "fr": ("French", None), "ar": ("Arabic", "ARABIC")}  # name and script
+DEFAULT = ("en", "hi", "gu")  # the languages of the app when APP_LANGUAGES is empty
 SURE = -0.15  # a first answer below this is in doubt
 SAME = 0.2  # a doubtful answer in the language the child spoke before gets this much extra
 KINDS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3"}
@@ -55,36 +61,72 @@ def is_speech(part):
 
 
 class Ears:
-    def __init__(self, key="", send=open_url, scribe_key="", clock=time.monotonic):
+    def __init__(self, key="", send=open_url, scribe_key="", clock=time.monotonic, languages=DEFAULT, inworld_key=""):
+        """languages: with one, the listening service is told it, which is surest and never asked twice."""
+        if not languages or set(languages) - {"en", *TRY}:
+            raise ValueError(f"APP_LANGUAGES must be a list of: {', '.join(['en', *TRY])}.")
+        self.only = languages[0] if len(languages) == 1 else None
+        self.tries = {} if self.only else {code: TRY[code] for code in languages if code in TRY}
         self.key, self.send, self.scribe_key, self.clock = key, send, scribe_key, clock
-        self.resting = 0  # when to try Scribe again after a failure
+        self.inworld_key = inworld_key  # with it, Inworld listens instead of ElevenLabs
+        self.resting = 0  # when to try the first service again after a failure
 
     def hear(self, sound, kind, before=""):
         """Gives {"text", "language"}. The text is empty when nobody spoke. before is the language the child spoke last."""
         if kind not in KINDS or not sound:
             raise VoiceError("The recording could not be read. Type instead.", 400)
-        if not (self.key or self.scribe_key):
-            raise VoiceError("I cannot hear yet. Add your ElevenLabs or Groq key, or type instead.", 400)
-        if self.scribe_key and (not self.key or self.clock() >= self.resting):
+        if not (self.key or self.scribe_key or self.inworld_key):
+            raise VoiceError("I cannot hear yet. Add your ElevenLabs, Inworld or Groq key, or type instead.", 400)
+        if (self.inworld_key or self.scribe_key) and (not self.key or self.clock() >= self.resting):
             try:
-                return self._scribe(sound, kind, before)
+                return self._inworld(sound, kind, before) if self.inworld_key else self._scribe(sound, kind, before)
             except VoiceError as error:
                 if not self.key:
                     raise
                 self.resting = self.clock() + 60
-                print(f"ElevenLabs could not listen, so Groq does: {error}")
+                print(f"{'Inworld' if self.inworld_key else 'ElevenLabs'} could not listen, so Groq does: {error}")
         return self._whisper(sound, kind)
+
+    # ---- Inworld
+
+    def _inworld(self, sound, kind, before):
+        config = {"modelId": INWORLD, "audioEncoding": "AUTO_DETECT", "numberOfChannels": 1}
+        if kind == "audio/wav" and len(sound) > 44:
+            config |= {"audioEncoding": "LINEAR16", "sampleRateHertz": int.from_bytes(sound[24:28], "little")}
+        # After Arabic, the hint keeps unclear Arabic from being written in Latin letters. In our test it did not harm
+        # English or French, but their hints made Arabic worse, so those are not sent.
+        if hint := self.only or ("ar" if before == "Arabic" and "ar" in self.tries else None):
+            config["language"] = hint
+        body = json.dumps({"transcribeConfig": config, "audioData": {"content": base64.b64encode(sound).decode()}}).encode()
+        try:
+            with self.send(Request(INWORLD_API, body, {"Content-Type": "application/json", "Authorization": f"Basic {self.inworld_key}"}), timeout=20) as reply:
+                text = " ".join(json.load(reply)["transcription"]["transcript"].split())[:MAX_LETTERS]
+        except HTTPError as error:
+            if error.code == 400:
+                error.close()
+                return {"text": "", "language": ""}  # too short or not a sound
+            raise VoiceError(*problem("Inworld", error)) from None
+        except Exception as error:  # every problem becomes a clear message, without what the service said
+            raise VoiceError(*problem("Inworld", error)) from None
+        if not any(c.isalnum() for c in text) or INVENTED.search(text):
+            return {"text": "", "language": ""}
+        # Inworld does not tell the language, so it is seen from the words. Words that could be either
+        # count as the language the child spoke before.
+        language = NAMES[self.only or language_of(text, "fr" if before == "French" else "en")]
+        if "ar" in self.tries and scripts(text) == {"ARABIC"}:
+            language = "Arabic"  # sometimes it writes Arabic with Persian letters
+        return {"text": text, "language": language}
 
     # ---- ElevenLabs Scribe
 
     def _scribe(self, sound, kind, before):
-        first = self._ask_scribe(sound, kind)
+        first = self._ask_scribe(sound, kind, self.only)
         text, language, score, share = first
-        if text and (score < SURE or share < 0.9 and language != "English"):
-            with ThreadPoolExecutor(len(TRY)) as pool:
-                others = list(pool.map(lambda code: self._try(sound, kind, code), TRY))
+        if text and self.tries and (score < SURE or share < 0.9 and language != "English"):
+            with ThreadPoolExecutor(len(self.tries)) as pool:
+                others = list(pool.map(lambda code: self._try(sound, kind, code), self.tries))
             # An answer in another script than the one asked for did not fit. English words in it are normal.
-            choices = [first] + [(other[0], name, *other[2:]) for (name, script), other in zip(TRY.values(), others) if other and scripts(other[0]) == {script}]
+            choices = [first] + [(other[0], name, *other[2:]) for (name, script), other in zip(self.tries.values(), others) if other and other[0] and scripts(other[0]) == ({script} if script else set())]
             text, language, *_ = max(choices, key=lambda choice: choice[2] + (SAME if choice[1] == before else 0))
         if INVENTED.search(text):
             text = ""
@@ -125,7 +167,7 @@ class Ears:
     # ---- Whisper on Groq
 
     def _whisper(self, sound, kind):
-        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"}, f"speech.{KINDS[kind]}", sound, kind)
+        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"} | ({"language": self.only} if self.only else {}), f"speech.{KINDS[kind]}", sound, kind)
         try:
             request = Request(API, body, {
                 "Content-Type": content_type, "Authorization": f"Bearer {self.key}", "User-Agent": "cartoon-chat/1.0",

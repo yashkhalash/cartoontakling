@@ -5,8 +5,8 @@ A live call with Elvo, a cartoon character. Talk or type, and it answers in the 
 ## Project at a glance
 
 - **Cartoon character:** Blender (3D) or Rive (2D), set by `RIVA_ANIMATION` in `.env`
-- **Listening:** ElevenLabs (Scribe v2), with Groq as the backup
-- **Voice:** ElevenLabs (Eleven v3 Conversational)
+- **Listening:** ElevenLabs (Scribe v2) or Inworld (STT 1.5), set by `ELEVEN_LISTENING` in `.env`, with Groq as the backup
+- **Voice:** ElevenLabs (Eleven v3 Conversational), or Inworld, Google or Amazon, set by `VOICE_SERVICE` in `.env`
 - **Reply:** OpenAI (GPT-6 Luna)
 
 How one turn works:
@@ -77,6 +77,84 @@ A month with normal replies. The total depends on how many hours a day all 10 ar
 - **[bitHuman](https://docs.bithuman.ai/pricing):** Expression 2, its model for cartoon characters, in its cloud: 4 credits a minute, so 120,000 credits a month. The $999 plan includes 250,000.
 - **GPU:** only needed to host AI models ourselves. One [RunPod](https://www.runpod.io/pricing) GPU running all month costs about $200 (RTX A5000), $650 (RTX 4090) or $1,530 (A100 80 GB).
 
+### Cost with other voices
+
+Euros for one child in a month, 20 minutes a day, 1,000 children. Run `python costs.py` to see it again after changing the prices or habits at the top of that file. The answer to the client is in `docs/client-reply.md`.
+
+| Voice | Voice only | Total, nothing recorded | Total, 30% recorded | Total, 50% recorded |
+| --- | --- | --- | --- | --- |
+| ElevenLabs v4 | €12.21 | €13.87 | €10.21 | €7.77 |
+| ElevenLabs v3 Conversational, v4 Turbo or Flash | €6.10 | €7.77 | €5.93 | €4.71 |
+| Inworld TTS-2, no plan | €3.68 | €5.34 | €4.43 | €3.82 |
+| Inworld TTS-2, Growth plan | €2.21 | €3.87 | €3.32 | €2.95 |
+| Inworld TTS-2 Flash, no plan | €2.29 | €3.95 | €3.26 | €2.81 |
+| Inworld TTS-2 Flash, Developer plan | €1.22 | €2.88 | €2.52 | €2.27 |
+| Inworld TTS-2 Flash, Growth plan from 10,000 children | €1.07 | €2.73 | €2.41 | €2.20 |
+| Google Neural2 (no Arabic) | €2.98 | €4.64 | €3.91 | €3.42 |
+| Google WaveNet | €0.75 | €2.41 | €2.22 | €2.10 |
+| Amazon Polly Neural | €4.88 | €6.54 | €5.08 | €4.10 |
+| Amazon Polly Standard | €1.22 | €2.88 | €2.52 | €2.27 |
+
+## Voice services
+
+`ELEVEN_VOICE` in `.env` is the simple switch: `true` is ElevenLabs, `false` is Inworld, which needs `INWORLD_API_KEY`. `INWORLD_MODEL` then chooses `flash` (TTS-2 Flash, the cheapest, also when empty) or `tts-2`, which also speaks with the mood of the reply. Each has its own recordings, so run `python record.py phrases` after choosing. For any other voice, leave `ELEVEN_VOICE` empty and set `VOICE_SERVICE`. Restart after a change. Listening has its own setting, below.
+
+| `VOICE_SERVICE` | Key | Notes |
+| --- | --- | --- |
+| `elevenlabs` (or empty), `elevenlabs-v4`, `elevenlabs-v4-turbo`, `elevenlabs-flash` | `ELEVENLABS_API_KEY` | Tested live in English, French and Arabic on 28 December 2026. Flash has no Gujarati |
+| `inworld`, `inworld-flash` | `INWORLD_API_KEY` | Tested live in English, French and Arabic on 28 December 2026. `inworld` also speaks with the mood of the reply. Choose the voice with `INWORLD_VOICE` |
+| `google-wavenet`, `google-neural2` | `GOOGLE_TTS_KEY` | Neural2 has no Arabic or Gujarati |
+| `polly-standard`, `polly-neural` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | No Gujarati. The mouth shapes are charged as a second request |
+
+Google and Amazon were written from their documentation and tested only with faked answers. Try each with a real key before relying on it. Google's documentation does not say clearly that this service accepts API keys. Google and Amazon read any language other than French, Arabic, Hindi and Gujarati with the English voice.
+
+- **Samples:** `python record.py samples` says the same sentence with every service that has a key and writes WAV files to `samples/`.
+- **Recorded phrases:** `phrases.json` holds praise, short lessons and safety lines. The reply model is asked to use them word for word, and then only the rest of the reply is bought. Each voice has its own recordings in `fixed_lines/`. After choosing the voice, run `python record.py phrases` and commit the folder.
+- **Measure it:** **Moves, moods and speech test** shows how many letters were bought and how many came from recordings.
+
+### Listening
+
+`ELEVEN_LISTENING` in `.env`: `true` (or empty) is ElevenLabs Scribe v2, `false` is Inworld STT 1.5, which needs `INWORLD_API_KEY` and costs half as much ($0.10 an hour). Groq is the backup of both.
+
+A test on 29 December 2026 with 27 short clips of Elvo's own voice, half of them with noise:
+
+| Wrong words | English | French | Arabic | Median time |
+| --- | --- | --- | --- | --- |
+| ElevenLabs | 0 of 73 | 4 of 77 | 15 of 52 | 0.9 s |
+| Inworld | 0 of 73 | 3 of 77 | 13 of 52 | 1.3 s |
+
+It was not tested with children. Inworld has no Gujarati and does not tell which language it heard, so the app sees it from the words: anything that is not French, Arabic or Hindi counts as English. Once it also invented a sentence for plain noise.
+
+## Languages, age and topics
+
+| Setting in `.env` | Meaning |
+| --- | --- |
+| `APP_LANGUAGES` | The languages children speak, such as `en,fr,ar`. Unclear speech is tried again only in these. With one language, it is never tried again. Empty means `en,hi,gu` |
+| `CHILD_AGE` | `3-5`, `6-8` or `9-12`: how simply Elvo talks |
+| `BLOCKED_TOPICS` | Topics Elvo declines, with commas between them |
+
+With an OpenAI key, each turn is also sent to OpenAI's free moderation. If the child's words are flagged for self-harm, violence or sexual content, Elvo says the fixed help line. If moderation does not answer, the normal safety check still decides.
+
+Elvo can show a short text on a board during a call. In a long silence it says a recorded line after 45 seconds and after three minutes (`waiting` in `web/lines.json`, `QUIET` in `web/app.js`). Silence itself is never sent or charged.
+
+## Lessons
+
+Elvo teaches like a teacher at a board. **Lessons** in a call opens a list, or the child says "teach me shapes". A lesson needs no AI and no new speech:
+
+1. Elvo says the first line, which is recorded, and writes on the board.
+2. The next steps are silent: Elvo points and writes. A step stays long enough to read. ▶ goes on at once, and 🔊 reads the step aloud with a recorded line, for children who cannot read yet.
+3. The exercise is said, and the child taps an answer or says it. The page checks it, and Elvo praises or asks to try again with recorded lines. Most lessons have three exercises.
+
+| What happens | Listening | AI | New speech |
+| --- | --- | --- | --- |
+| The explanation, and a tapped answer | none | none | none |
+| A spoken answer, or asking for a lesson | paid | none | none |
+| Any other question, or an open exercise such as "find something round" | paid | paid | paid |
+
+The microphone is not used during the silent steps. The child can press **Raise hand** to ask something, and ▶ goes on with the lesson afterwards. During an exercise Elvo waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`).
+
+The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: `steps` has what Elvo would `say` and what the `board` shows, `exercises` has the answers to tap, `words` has how children say those answers, and `ask` has the words that ask for the lesson. Then run `python record.py phrases`. The steps are played by `web/lessons.js`.
+
 ## Before children use it
 
 Until these are settled, let only adults test it.
@@ -119,11 +197,11 @@ Keep `.env` private. Only the Python server reads it, and the keys are never sen
 
 Elvo waves, says hello and keeps talking until the child taps the call button: small games to play along with, jokes, counting, fun facts and invitations to call. It starts again about 8 seconds after a call ends. Elvo cannot hear the child before the call, because the microphone is only used during a call.
 
-The eleven lines are in `INVITE` in `web/app.js`, in English, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
+The lines are under `invite` in `web/lines.json`, in English, French, Arabic, Hindi and Gujarati, chosen by the browser's language. Elvo rests 5 seconds after each line, then 12 and 25 seconds when the list repeats (`RESTS`). It is quiet while the page is in the background.
 
 Browsers block sound until the first click on a page, so until then the words are shown in a bubble. A click anywhere lets Elvo speak.
 
-The fixed lines (this list and the hello at the start of a call) are sent to ElevenLabs once. The server saves each one in `fixed_lines/` as a sound file (`.wav`) with its mouth shapes (`.txt`), and uses it for every visit, also after a restart, at no cost and without counting toward `DAILY_LIMIT`. If you change the words of a line or the voice, the new line is bought and saved the first time it is said. To make a line again, delete its two files and restart. Commit the folder, so the online app has the files too. Chat replies and typed text are always new and are never saved.
+The fixed lines (this list and the hello at the start of a call) are sent to ElevenLabs once. The server saves each one in `fixed_lines/` as a sound file (`.wav`) with its mouth shapes (`.txt`), and uses it for every visit, also after a restart, at no cost and without counting toward `DAILY_LIMIT`. If you change the words of a line or the voice, the new line is bought and saved the first time it is said. To make a line again, delete its two files and restart. Commit the folder, so the online app has the files too. Chat replies and typed text are never saved, apart from phrases that are already in `phrases.json`.
 
 ## On a phone
 
@@ -199,13 +277,13 @@ It asks for an adult on purpose. ElevenLabs does not accept recordings of anyone
 
 The voice speaks the language of the text. Hindi and Gujarati are recognised by their script, and ElevenLabs works out the others itself. It lists 70+ languages for this model.
 
-The server uses `eleven_v3_conversational`. A live test on 23 December 2026 returned sound and letter timing in English, Hindi and Gujarati. If the model is ever refused or gives no timing, the server switches to `eleven_flash_v2_5` until the next restart and says so in the terminal. **That backup has no Gujarati**, so the page then shows a message for Gujarati text and spends no credits on it.
+By default the server uses `eleven_v3_conversational`. A live test on 23 December 2026 returned sound and letter timing in English, Hindi and Gujarati. If the model is ever refused or gives no timing, the server switches to `eleven_flash_v2_5` until the next restart and says so in the terminal. **That backup has no Gujarati**, so the page then shows a message for Gujarati text and spends no credits on it.
 
 ## Credits
 
 The voice starts playing while the rest is still being made. An interrupted line is still charged in full.
 
-Each line can have up to 300 characters. Speech is never saved, so every line uses credits, even a repeated one. Pressing **Stop** does not refund a line.
+Each line can have up to 300 characters. Apart from the recorded lines, every line uses credits, even a repeated one. Pressing **Stop** does not refund a line.
 
 ## What the character can do
 
@@ -256,6 +334,13 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `server.py` | Small Python web server |
 | `voice.py` | Settings, language, ElevenLabs, mouth timing and demo mode |
 | `fixed_lines/` | Saved sound and mouth shapes of the lines that never change |
+| `speakers.py` | The list of voice services, and Inworld, Google and Amazon |
+| `phrases.json` | Praise, short lessons and safety lines, recorded once and used inside replies |
+| `web/lines.json` | The greetings, invitations and waiting lines, recorded once |
+| `web/lessons.js` | Plays the lessons and checks the answers, without the AI |
+| `web/lessons.json` | The lessons: recorded lines, and what the board shows |
+| `record.py` | Records the phrases, and makes samples to compare voices |
+| `costs.py` | Works out the cost for one child |
 | `brain.py` | Chat replies, the order of AI services, safety rules and the reply check |
 | `ears.py` | Turns speech into text and detects the language |
 | `.env.example` | Example settings, to copy to `.env` |
@@ -298,6 +383,7 @@ Rive plans to replace state machine inputs with data binding, so keep the player
 
 ```
 python -m unittest discover tests
+node tests/lessons.test.js
 ```
 
 Use `py` on Windows or `python3` on Mac and Linux. ElevenLabs and the AI services are faked in the tests, so they cost nothing.

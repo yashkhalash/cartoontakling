@@ -74,7 +74,7 @@ class EarsTest(unittest.TestCase):
         def send(request, timeout):
             if "groq" in request.full_url:
                 return io.BytesIO(b'{"text": "from groq", "language": "english"}')
-            code = next((c for c in ("hi", "gu") if f'name="language_code"\r\n\r\n{c}\r\n'.encode() in request.data), None)
+            code = next((c for c in ("hi", "gu", "fr", "ar") if f'name="language_code"\r\n\r\n{c}\r\n'.encode() in request.data), None)
             self.codes.append(code)
             if isinstance(answers[code], Exception):
                 raise answers[code]
@@ -107,6 +107,62 @@ class EarsTest(unittest.TestCase):
         self.assertEqual(self.scribe(joke).hear(b"x", "audio/wav")["text"], "Joke સાંભળો")
         other_script = {None: ("みんな", "jpn", -0.5, 1), "hi": ("みんな", "hin", -0.1, 1), "gu": VoiceError("x")}
         self.assertEqual(self.scribe(other_script).hear(b"x", "audio/wav")["language"], "Japanese")
+
+    def test_the_languages_of_the_app(self):
+        doubt = {None: ("shu cran", "eng", -0.6, 0.5), "fr": ("chou cran", "fra", -0.5, 1), "ar": ("شكرا", "ara", -0.1, 1)}
+        ears = self.scribe(doubt)
+        ears.tries = Ears(languages=("en", "fr", "ar")).tries
+        self.assertEqual(ears.hear(b"x", "audio/wav"), {"text": "شكرا", "language": "Arabic"})
+        self.assertEqual(sorted(self.codes, key=str), [None, "ar", "fr"])
+        one = self.scribe({"fr": ("bonjour", "fra", -0.9, 1)})
+        one.only, one.tries = "fr", Ears(languages=("fr",)).tries
+        self.assertEqual(one.hear(b"x", "audio/wav")["text"], "bonjour")
+        self.assertEqual(self.codes, ["fr"])  # told the language, and never asked twice
+        with self.assertRaises(ValueError):
+            Ears(languages=("en", "xx"))
+
+    def inworld(self, *answers, key="", **more):
+        self.requests, answers = [], list(answers)
+
+        def send(request, timeout):
+            if "groq" in request.full_url:
+                return io.BytesIO(b'{"text": "from groq", "language": "english"}')
+            self.requests.append(request)
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return io.BytesIO(json.dumps({"transcription": {"transcript": answer}}).encode())
+        return Ears(key, send, "scribe-key", inworld_key="secret-inworld", **more)
+
+    def test_inworld(self):
+        for text, before, language in (("How are you?", "", "English"), ("J'aime les chats", "", "French"), ("مرحبا", "French", "Arabic"), ("Chat", "French", "French"),
+                                       ("Chat", "", "English"), ("Thank you", "French", "English"), ("Le petit lapin mange trois pommes rouges.", "", "French"),
+                                       ("The cat is here", "French", "English"), ("", "", ""), ("...", "", ""), ("Thanks for watching!", "", "")):
+            with self.subTest(text, before=before):
+                heard = self.inworld(text).hear(b"RIFF" + bytes(20) + (22050).to_bytes(4, "little") + bytes(20), "audio/wav", before)
+                self.assertEqual(heard, {"text": text if language else "", "language": language})
+        sent = json.loads(self.requests[0].data)["transcribeConfig"]
+        self.assertEqual((sent["audioEncoding"], sent["sampleRateHertz"]), ("LINEAR16", 22050))
+        self.assertNotIn("language", sent)
+        self.inworld("Bonjour", languages=("fr",)).hear(b"x", "audio/webm")
+        self.assertEqual(json.loads(self.requests[0].data)["transcribeConfig"]["language"], "fr")
+
+    def test_inworld_arabic_with_persian_letters(self):
+        ears = self.inworld("کلت مثل هوب", languages=("en", "fr", "ar"))
+        self.assertEqual(ears.hear(b"x", "audio/webm")["language"], "Arabic")
+        for before, hint in (("Arabic", "ar"), ("French", None), ("", None)):
+            self.inworld("Hello", languages=("en", "fr", "ar")).hear(b"x", "audio/webm", before)
+            self.assertEqual(json.loads(self.requests[0].data)["transcribeConfig"].get("language"), hint)
+
+    def test_inworld_problems(self):
+        failed = lambda code: HTTPError("", code, "", {}, io.BytesIO(b"secret-inworld"))
+        self.assertEqual(self.inworld(failed(400)).hear(b"x", "audio/wav"), {"text": "", "language": ""})
+        for error in (lambda: failed(401), lambda: failed(500), lambda: URLError("offline"), TimeoutError):
+            with self.assertRaises(VoiceError) as caught:
+                self.inworld(error()).hear(b"x", "audio/wav")
+            self.assertNotIn("secret", str(caught.exception))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(self.inworld(error(), key=KEY).hear(b"x", "audio/wav")["text"], "from groq")
 
     def test_groq_listens_when_scribe_fails(self):
         self.now = 0
