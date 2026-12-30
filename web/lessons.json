@@ -34,8 +34,8 @@
      {"say": "الآن دورك! كم تفاحة ترى؟ خذ وقتك.", "board": "🍎 🍎 🍎 🍎 🍎"}]},
    "exercises": [
      {"board": "🍎 🍎 🍎 🍎 🍎", "choices": ["4", "5", "6"], "right": "5", "solved": "🍎 🍎 🍎 🍎 🍎 = 5"},
-     {"board": "🐸 🐸 🐸 🐸", "choices": ["3", "4", "5"], "right": "4", "solved": "🐸 🐸 🐸 🐸 = 4"},
-     {"board": "🎈 🎈 🎈 🎈 🎈 🎈 🎈", "choices": ["6", "7", "8"], "right": "7", "solved": "🎈 🎈 🎈 🎈 🎈 🎈 🎈 = 7"}]},
+     {"board": "🐸 🐸 🐸 🐸", "choices": ["3", "4", "5"], "say": {"en": "How many frogs do you see?", "fr": "Combien de grenouilles vois-tu ?", "ar": "كم ضفدعًا ترى؟"}, "right": "4", "solved": "🐸 🐸 🐸 🐸 = 4"},
+     {"board": "🎈 🎈 🎈 🎈 🎈 🎈 🎈", "choices": ["6", "7", "8"], "say": {"en": "How many balloons do you see?", "fr": "Combien de ballons vois-tu ?", "ar": "كم بالونًا ترى؟"}, "right": "7", "solved": "🎈 🎈 🎈 🎈 🎈 🎈 🎈 = 7"}]},
   {"id": "add", "icon": "➕", "title": {"en": "Adding", "fr": "Additionner", "ar": "الجمع"},
    "ask": {"en": ["add", "plus"], "fr": ["additionner", "addition"], "ar": ["الجمع"]},
    "steps": {
@@ -93,7 +93,7 @@
      {"say": "ماذا يصنع الأحمر والأزرق؟ فكر، أو جرب بالألوان!", "board": "🔴 + 🔵 = ؟"}]},
    "exercises": [
      {"board": "🔴 + 🔵 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟣", "solved": "🔴 + 🔵 = 🟣"},
-     {"board": "🔵 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟢", "solved": "🔵 + 🟡 = 🟢"},
-     {"board": "🔴 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟠", "solved": "🔴 + 🟡 = 🟠"}]}
+     {"board": "🔵 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "say": {"en": "What do blue and yellow make?", "fr": "Que font le bleu et le jaune ?", "ar": "ماذا يصنع الأزرق والأصفر؟"}, "right": "🟢", "solved": "🔵 + 🟡 = 🟢"},
+     {"board": "🔴 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "say": {"en": "What do red and yellow make?", "fr": "Que font le rouge et le jaune ?", "ar": "ماذا يصنع الأحمر والأصفر؟"}, "right": "🟠", "solved": "🔴 + 🟡 = 🟠"}]}
  ]
 }

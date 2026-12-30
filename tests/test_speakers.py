@@ -164,6 +164,9 @@ class LessonsTest(unittest.TestCase):
             for exercise in lesson.get("exercises", []):
                 self.assertIn(exercise["right"], exercise["choices"])
                 self.assertLessEqual(set(exercise["choices"]), set(WORDS))
+                for language, line in exercise.get("say", {}).items():
+                    self.assertTrue(is_fixed(line))
+                    self.assertEqual(language_of(line), language)
             self.assertEqual(set(lesson["title"]), set(lesson["steps"]))
             for language, steps in lesson["steps"].items():
                 self.assertEqual([s["board"] == "" for s in steps], [False] * len(steps))

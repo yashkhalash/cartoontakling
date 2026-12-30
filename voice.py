@@ -36,6 +36,7 @@ LESSONS = json.loads((ROOT / "web/lessons.json").read_text("utf-8"))["lessons"] 
 RECORDED = {" ".join(line.split()): language for group in [
     *PHRASES.values(), *LINES.values(),
     *({language: [step["say"] for step in steps] for language, steps in lesson["steps"].items()} for lesson in LESSONS),
+    *({language: [line] for language, line in exercise.get("say", {}).items()} for lesson in LESSONS for exercise in lesson.get("exercises", [])),
 ] for language, lines in group.items() for line in lines}
 
 

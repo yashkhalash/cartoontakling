@@ -80,6 +80,8 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 #board{padding:12px 24px;border:3px solid #fffaf7;border-radius:18px;background:#2f5d50;color:#fff;font:600 clamp(24px,3.4vw,40px)/1.3 Fredoka,Nunito,sans-serif;box-shadow:var(--lift)}
 #board{margin:0 auto 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
 #board[hidden],#board [hidden],#board-caption:empty,#choices:empty,.tools:not(:has(button:not([hidden]))){display:none}
+#board{position:relative}
+#close-board{position:absolute;right:-10px;top:-16px;width:40px;min-height:40px;padding:0;border:3px solid #fffaf7;border-radius:50%;background:var(--ink);color:#fff;font-size:17px;line-height:1}
 #board-text{animation:write .8s ease-out}@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 #board-caption{margin-top:6px;font:700 clamp(17px,1.7vw,22px)/1.35 Nunito,system-ui,sans-serif}
 #choices,.tools{display:flex;justify-content:center;gap:12px;margin-top:10px}
@@ -87,7 +89,7 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 #choices button:disabled{opacity:.35;text-decoration:line-through}
 .tools button{width:48px;border-radius:99px;background:#ffffff2e;color:#fff;font-size:20px}
 @media(prefers-reduced-motion:reduce){#board-text{animation:none}}
-.words p:empty,.words:has(~.typing:not([hidden])){display:none}
+.words p:empty,.words:has(~.typing:not([hidden])) p,.words:has(#board[hidden]):has(~.typing:not([hidden])){display:none} /* the chat box shows the words, but not the board */
 #said{padding:5px 14px;border-radius:14px;background:#6a4bc4e6;color:#fff;font-size:15px}
 #answer{padding:10px 20px;border-radius:20px;background:#fffaf7f2;font-size:clamp(18px,2.4vw,24px);line-height:1.35;font-weight:700}
 #call-note{grid-row:4;margin:0;padding:8px 16px;border-radius:14px;background:#fff1c9;font-size:15px;font-weight:700}
@@ -291,6 +293,19 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 .pick b{display:block;font-size:22px;line-height:1.3;font-weight:600}
 .pick span{font:500 15px/1.4 Nunito,system-ui,sans-serif;color:var(--soft)}
 #choose-cancel,#lessons-cancel{display:block;margin:0 auto}
+/* The board and the chat box together: both are smaller, so they fit above each other. */
+.call:has(#board:not([hidden])):has(.typing:not([hidden])){
+ & #board{padding:10px 18px;font-size:clamp(20px,2.2vw,30px)}
+ & #board-caption{font-size:16px}
+ & #choices button{min-height:46px;font-size:24px}
+ & #choices,& .tools{margin-top:8px}
+ & #log{max-height:12dvh}
+}
+@media(max-width:700px) and (orientation:portrait){.full:has(#board:not([hidden])):has(.typing:not([hidden])) .actor{--foot:min(480px,62dvh)}}
+@media(orientation:landscape) and (max-height:520px){.call:has(#board:not([hidden])):has(.typing:not([hidden])) #log{display:none}} /* no room for the old messages */
+/* The name of the character on the screen, when RIVA_ANIMATION chose it. A tap changes to the other one. */
+.which{position:fixed;z-index:5;right:calc(8px + var(--right));bottom:calc(6px + var(--bottom));min-height:32px;padding:0 14px;border-radius:99px;background:#2e2150d9;color:#fff;font-size:13px}
+@media(max-width:820px) and (orientation:portrait){.stage:has(~.which:not([hidden])) .call{padding-bottom:calc(44px + var(--bottom))}} /* room below the call buttons */
 </style>
 <script type="importmap">{"imports":{"three":"./elvo/three/three.module.min.js","three/addons/":"./elvo/three/"}}</script>
 </head>
@@ -371,7 +386,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
     <button type="button" class="learn" id="learn">Lessons</button>
-    <div class="words" aria-live="polite"><div id="board" hidden><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me">🔊</button><button type="button" id="next" aria-label="Next" title="Next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
+    <div class="words" aria-live="polite"><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me">🔊</button><button type="button" id="next" aria-label="Next" title="Next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
@@ -390,6 +405,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     </div>
   </section>
 </main>
+<button type="button" class="which" id="which" title="Change character" hidden></button>
 <dialog id="choose" aria-labelledby="choose-title">
   <h2 id="choose-title">Which Elvo do you want to call?</h2>
   <button type="button" class="pick" data-name="rive"><b>Rive (2D)</b><span>The drawn Elvo</span></button>
