@@ -41,6 +41,12 @@ function start(manual = false) {
     const before = other.log.shown.at(-1).caption; other.it.next(); await settle();
     assert(other.it.teaching()); assert.equal(other.log.shown.at(-1).caption, before); // goes on where it stopped
   }
+  { // each exercise asks about what is on the board, and closing the board ends the lesson
+    const { it, log } = start(); await it.teach(lesson('count'), 'en'); it.choose('5'); await settle();
+    assert.deepEqual([log.shown.at(-1).text, log.shown.at(-1).caption], ['🐸 🐸 🐸 🐸', 'How many frogs do you see?']);
+    await it.aloud(); assert.equal(log.said.at(-1), 'How many frogs do you see?'); assert(it.about().includes('frogs'));
+    it.stop(); it.clear(); assert(!it.working() && !it.teaching()); const said = log.said.length; it.next(); await settle(); assert.equal(log.said.length, said);
+  }
   const { it } = start();
   for (const [text, lang, id] of [['Teach me shapes', 'en', 'shapes'], ['Je veux apprendre les couleurs', 'fr', 'colours'], ['علمني الجمع', 'ar', 'add'], ['I like colours', 'en', undefined], ['Teach me about lions', 'en', undefined]])
     assert.equal(it.wanted(text, lessons, lang)?.id, id, text);

@@ -123,6 +123,8 @@ A test on 29 December 2026 with 27 short clips of Elvo's own voice, half of them
 | ElevenLabs | 0 of 73 | 4 of 77 | 15 of 52 | 0.9 s |
 | Inworld | 0 of 73 | 3 of 77 | 13 of 52 | 1.3 s |
 
+With Inworld, the page sends the words on while the child still speaks (`live.py`), so they are ready about 0.4 seconds after the last one, instead of about 1.6 (nine clips on 30 December 2026, with the same words both ways). If that does not work, the whole recording is sent as before. Each child who is speaking uses one of the live streams that the Inworld plan allows at the same time.
+
 It was not tested with children. Inworld has no Gujarati and does not tell which language it heard, so the app sees it from the words: anything that is not French, Arabic or Hindi counts as English. Once it also invented a sentence for plain noise.
 
 ## Languages, age and topics
@@ -151,9 +153,9 @@ Elvo teaches like a teacher at a board. **Lessons** in a call opens a list, or t
 | A spoken answer, or asking for a lesson | paid | none | none |
 | Any other question, or an open exercise such as "find something round" | paid | paid | paid |
 
-The microphone is not used during the silent steps. The child can press **Raise hand** to ask something, and ▶ goes on with the lesson afterwards. During an exercise Elvo waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`).
+The microphone is not used during the silent steps. The child can press **Raise hand** to ask something, and ▶ goes on with the lesson afterwards. **✕** on the board closes it and ends the lesson. During an exercise Elvo waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`).
 
-The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: `steps` has what Elvo would `say` and what the `board` shows, `exercises` has the answers to tap, `words` has how children say those answers, and `ask` has the words that ask for the lesson. Then run `python record.py phrases`. The steps are played by `web/lessons.js`.
+The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: `steps` has what Elvo would `say` and what the `board` shows, `exercises` has the answers to tap, and its own question in `say` when it differs from the first, `words` has how children say those answers, and `ask` has the words that ask for the lesson. Then run `python record.py phrases`. The steps are played by `web/lessons.js`.
 
 ## Before children use it
 
@@ -231,7 +233,7 @@ The app needs a server that is always running, so it fits Railway as it is. It d
 
 ## How the chat works
 
-- **Talking:** just speak. Elvo answers soon after you pause, then listens again. You can talk over it at any time, like on a real call: say "stop" and it goes quiet and listens, or ask something new and it drops the old answer. **Stop talking** and tapping the character do the same. If it interrupts itself, lower the volume or use headphones.
+- **Talking:** just speak. Elvo answers soon after you pause, then listens again. Your words are already being read during that pause (`EARLY` in `web/app.js`), and are read again if you go on. You can talk over it at any time, like on a real call: say "stop" and it goes quiet and listens, or ask something new and it drops the old answer. **Stop talking** and tapping the character do the same. If it interrupts itself, lower the volume or use headphones.
 - **Noisy? Hold** (hold to talk): nobody has to use it, because Elvo listens by itself during the whole call. It only helps in a very noisy room: keep it pressed while you talk, and let go to send, up to 15 seconds. The space bar works too when the button is selected. Afterwards Elvo goes on listening by itself.
 - **Raise hand:** press it while Elvo talks. Elvo stops, nods and listens to what you say, then the hand goes down. It also goes down after 10 quiet seconds.
 - **Background noise:** Elvo only reacts to sounds with the pitch of a voice, so bangs, traffic, water and rustling are ignored. A sound without words gets no answer. A television or other people talking nearby are voices, so they can still be heard: turn them down, sit close to the microphone, or press **Mute**. If soft voices are missed, lower `SOFTEST` or `VOICE` in `web/app.js`; if noise gets through, raise it.
@@ -297,7 +299,7 @@ Each line can have up to 300 characters. Apart from the recorded lines, every li
 | Mouth | 11 shapes, matched to the voice |
 | Always on | Blinking, breathing and eyes that look around |
 
-While Elvo talks, each sentence gets a gesture that fits its words, such as an offered hand for a question or a shrug for "I don't know". The hand goes up only to wave, when a call connects or when Elvo says goodbye. The words and gestures are in `MEANINGS` in `web/character.js`. Each gesture is one smooth movement that starts and ends at rest, and the next one begins only after a short pause. A gesture button pressed while Elvo is still moving does nothing, except Wave, which waits for its turn. Fingers do not move on their own, because each hand is one picture.
+While Elvo talks, each sentence gets a gesture that fits its words, such as an offered hand for a question or a shrug for "I don't know". The hand goes up only to wave, when a call connects or when Elvo says goodbye. With Rive, the main point of the gesture comes on that word: the pauses in the voice show where each sentence begins. The words and gestures are in `MEANINGS` in `web/character.js`, in English, French, Arabic, Hindi, Gujarati and Spanish. Each gesture is one smooth movement that starts and ends at rest, and the next one begins only after a short pause. A gesture button pressed while Elvo is still moving does nothing, except Wave, which waits for its turn. Fingers do not move on their own, because each hand is one picture.
 
 If the device is set to reduce motion, the character stands still and only its face changes.
 
@@ -311,7 +313,7 @@ If the device is set to reduce motion, the character stands still and only its f
 | `RIVA_ANIMATION=false` | Only Blender (3D) |
 | empty or missing | The page asks before each call |
 
-With `true` or `false`, the home page, calls and test page all use that character, and nothing asks. The rest of this part is about the empty setting and the Blender character.
+With `true` or `false`, the home page, calls and test page all use that character, and nothing asks. To compare the two, set `SHOW_NAME` in `web/app.js` to `true`: a small label in the bottom right corner then names the character, and a tap on it changes to the other one until the page is reloaded. The rest of this part is about the empty setting and the Blender character.
 
 **Tap to call** asks which Elvo to call: **Rive (2D)** or **Blender (3D)**. The voice, answers and mouth timing are the same, so the two can be compared fairly. The chosen one stays on the home page after the call, and the next call asks again.
 
@@ -345,6 +347,7 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `costs.py` | Works out the cost for one child |
 | `brain.py` | Chat replies, the order of AI services, safety rules and the reply check |
 | `ears.py` | Turns speech into text and detects the language |
+| `live.py` | Sends what a child says to Inworld while it is spoken |
 | `.env.example` | Example settings, to copy to `.env` |
 | `web/character.riv` | The character as a Rive file: picture, bones, moves, moods and mouth shapes |
 | `web/character.js` | Loads the Rive file and sets its inputs |
@@ -386,6 +389,7 @@ Rive plans to replace state machine inputs with data binding, so keep the player
 ```
 python -m unittest discover tests
 node tests/lessons.test.js
+node tests/character.test.js
 ```
 
 Use `py` on Windows or `python3` on Mac and Linux. ElevenLabs and the AI services are faked in the tests, so they cost nothing.

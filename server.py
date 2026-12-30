@@ -20,6 +20,7 @@ from voice import MAX_LETTERS, RECORDED, ROOT, Voice, VoiceError, read_env
 WEB = Path(__file__).resolve().parent / "web"
 MAX_BODY = 20_000
 MAX_SOUND = 2_000_000
+LIVE = "audio/pcm"  # a piece of what a child is still saying
 PACKED = {".glb", ".js", ".json", ".riv", ".wasm"}  # files that get much smaller when they are sent compressed
 # What each character needs, so the browser can fetch all of it at once instead of finding one file after another.
 MODULE, SCRIPT, DATA = "as=script; crossorigin", "as=script", "as=fetch; crossorigin"
@@ -173,7 +174,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         if self.path == "/api/status":
-            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation(), "languages": self.ears.languages})
+            self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation(), "languages": self.ears.languages, "live": bool(self.ears.inworld_key)})
         else:
             super().do_GET()
 
@@ -190,13 +191,20 @@ class Handler(SimpleHTTPRequestHandler):
         # Other websites must not be able to spend the credits: they cannot send JSON or sound here
         # without the browser asking first, and they cannot pretend to be this address.
         host = self.headers.get("Host", "").rsplit(":", 1)[0].lower()
-        if host not in ([self.public.domain] if self.public else ["localhost", "127.0.0.1"]) or self.headers.get_content_type() not in (KINDS if listening else ["application/json"]):
+        if host not in ([self.public.domain] if self.public else ["localhost", "127.0.0.1"]) or self.headers.get_content_type() not in ((*KINDS, LIVE) if listening else ["application/json"]):
             return self.reply(403, {"error": "Not allowed."})
         try:
             size = int(self.headers.get("Content-Length", ""))
             if not 0 <= size <= (MAX_SOUND if listening else MAX_BODY):
                 raise ValueError
             data = self.rfile.read(size)
+            if listening and self.headers.get_content_type() == LIVE:
+                name, part, rate = self.headers.get("X-Talk", ""), int(self.headers.get("X-Part", "")), int(self.headers.get("X-Rate", ""))
+                if not 16 <= len(name) <= 64 or part < 0:
+                    raise ValueError
+                if part == 0 and (problem := self.over_limit()):  # the pieces of one talk count as one request
+                    return self.reply(429, {"error": problem})
+                return self.answer(lambda: self.ears.live(name, part, data, rate, self.headers.get("X-Language", ""), self.headers.get("X-Only"), self.headers.get("X-End", "")))
             if listening:
                 if problem := self.over_limit():
                     return self.reply(429, {"error": problem})

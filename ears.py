@@ -1,15 +1,19 @@
 """Turns the child's recorded speech into text, and detects the language from the sound: ElevenLabs Scribe or Inworld, else Whisper on Groq."""
 
 import base64
+import io
 import json
 import re
+import threading
 import time
 import uuid
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError
 from urllib.request import Request
 
 from brain import SERVICES, explain, scripts
+from live import Live
 from speakers import problem
 from voice import MAX_LETTERS, VoiceError, language_of, open_url
 from voice import explain as explain_elevenlabs
@@ -36,6 +40,8 @@ TRY = {"hi": ("Hindi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI"), "fr": ("Fr
 DEFAULT = ("en", "hi", "gu")  # the languages of the app when APP_LANGUAGES is empty
 SURE = -0.15  # a first answer below this is in doubt
 SAME = 0.2  # a doubtful answer in the language the child spoke before gets this much extra
+MOST_LIVES = 200  # children speaking in the same moment. More are heard the usual way
+MOST_SOUND = 2_000_000  # bytes of one child's words
 KINDS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3"}
 
 
@@ -70,6 +76,7 @@ class Ears:
         self.tries = {} if self.only else {code: TRY[code] for code in languages if code in TRY}
         self.key, self.send, self.scribe_key, self.clock = key, send, scribe_key, clock
         self.inworld_key = inworld_key  # with it, Inworld listens instead of ElevenLabs
+        self.lives, self.lock = {}, threading.Lock()  # what children are saying right now: {id: [Live, last used]}
         self.resting = 0  # when to try the first service again after a failure
 
     def hear(self, sound, kind, before="", only=None):
@@ -92,6 +99,41 @@ class Ears:
                 print(f"{'Inworld' if self.inworld_key else 'ElevenLabs'} could not listen, so Groq does: {error}")
         return self._whisper(sound, kind, only)
 
+    # ---- while the child still speaks
+
+    def live(self, name, part, sound, rate, before="", only=None, end=""):
+        """One piece of what a child is saying: 16-bit samples. name is a random id from the page, and part counts from 0.
+        end is "" until the last piece, which gives the same as hear(), or "drop" when the words are not wanted."""
+        only = self.only or (only if only in self.languages else None)
+        now = self.clock()
+        with self.lock:
+            for old in [key for key, (_, used) in self.lives.items() if now - used > 30]:
+                self.lives.pop(old)[0].cancel()
+            if part == 0 and not end == "drop" and name not in self.lives:
+                if not self.inworld_key or len(self.lives) >= MOST_LIVES or not 8000 <= rate <= 48000:
+                    raise VoiceError("Live listening is not possible now.", 409)
+                self.lives[name] = [Live(self.inworld_key, INWORLD, rate, self._hint(before, only)), now]
+            if name not in self.lives:
+                raise VoiceError("Live listening is not possible now.", 409)
+            talk = self.lives[name][0]
+            self.lives[name][1] = now
+            if end:
+                del self.lives[name]
+        if end == "drop" or len(talk.sound) + len(sound) > MOST_SOUND:
+            with self.lock:
+                self.lives.pop(name, None)
+            talk.cancel()
+            return {}
+        talk.add(sound)
+        if not end:
+            return {}
+        heard = self._understood(talk.finish(), before, only)
+        whole = io.BytesIO()
+        with wave.open(whole, "wb") as file:
+            file.setnchannels(1); file.setsampwidth(2); file.setframerate(rate)
+            file.writeframes(talk.sound)
+        return self._certain(heard, whole.getvalue(), "audio/wav", only)
+
     # ---- Inworld
 
     def _certain(self, heard, sound, kind, only):
@@ -110,9 +152,7 @@ class Ears:
         config = {"modelId": INWORLD, "audioEncoding": "AUTO_DETECT", "numberOfChannels": 1}
         if kind == "audio/wav" and len(sound) > 44:
             config |= {"audioEncoding": "LINEAR16", "sampleRateHertz": int.from_bytes(sound[24:28], "little")}
-        # After Arabic, the hint keeps unclear Arabic from being written in Latin letters. In our test it did not harm
-        # English or French, but their hints made Arabic worse, so those are not sent.
-        if hint := only or ("ar" if before == "Arabic" and "ar" in self.tries else None):
+        if hint := self._hint(before, only):
             config["language"] = hint
         body = json.dumps({"transcribeConfig": config, "audioData": {"content": base64.b64encode(sound).decode()}}).encode()
         try:
@@ -125,6 +165,15 @@ class Ears:
             raise VoiceError(*problem("Inworld", error)) from None
         except Exception as error:  # every problem becomes a clear message, without what the service said
             raise VoiceError(*problem("Inworld", error)) from None
+        return self._understood(text, before, only)
+
+    def _hint(self, before, only):
+        # After Arabic, the hint keeps unclear Arabic from being written in Latin letters. In our test it did not harm
+        # English or French, but their hints made Arabic worse, so those are not sent.
+        return only or ("ar" if before == "Arabic" and "ar" in self.tries else None)
+
+    def _understood(self, text, before, only):
+        text = " ".join(text.split())[:MAX_LETTERS]
         if not any(c.isalnum() for c in text) or INVENTED.search(text):
             return {"text": "", "language": ""}
         # Inworld does not tell the language, so it is seen from the words. Words that could be either

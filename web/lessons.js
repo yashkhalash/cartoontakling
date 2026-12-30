@@ -48,9 +48,10 @@
     }
 
     const current = () => exercise?.lesson.exercises?.[exercise.at];
+    const prompt = () => current()?.say?.[exercise.lang] || exercise.prompt; // an exercise without its own question has the one of the lesson
     function draw() {
-      const now = current(); spoken = exercise.prompt;
-      show({ text: now?.board || exercise.board, caption: exercise.prompt, aloud: true, choices: now?.choices, wrong: exercise.wrong });
+      const now = current(); spoken = prompt();
+      show({ text: now?.board || exercise.board, caption: spoken, aloud: true, choices: now?.choices, wrong: exercise.wrong });
     }
 
     async function choose(key) {
@@ -94,7 +95,7 @@
         choose(key); return true;
       },
       // What the AI should know when the child asks something during an exercise.
-      about: () => exercise ? `${exercise.prompt} (${current()?.board || exercise.board})` : '',
+      about: () => exercise ? `${prompt()} (${current()?.board || exercise.board})` : '',
       next() { if (paused && !teaching) teach(paused.lesson, paused.lang, paused.at); else go(); },
       async aloud() {
         const mine = teaching, here = exercise, end = go;

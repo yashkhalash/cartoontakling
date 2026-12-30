@@ -151,7 +151,7 @@
     try {
       // Started inside the click, because browsers block sound that starts later.
       wakeSound();
-      let mouths = [], begin = 0, next = 0, playing = 0, complete = false;
+      let mouths = [], length = 0, begin = 0, next = 0, playing = 0, complete = false;
       const finish = () => { if (speech === mine && complete && !playing) stopSpeech(true); };
       const parts = [];
       for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal, Boolean(kept), mood)) {
@@ -163,9 +163,12 @@
         const start = Math.max(next, sound.currentTime + (next ? 0.02 : 0.1)); // straight after the piece before
         if (next) begin += start - next; // the next piece came late, so the mouth waits too
         else begin = start + (sound.outputLatency || 0); // when the first sound is heard
-        source.start(start); next = start + audio.duration; playing++;
+        source.start(start); next = start + audio.duration; length += audio.duration; playing++;
         mine.sources.push(source);
-        if (mine.sources.length === 1) { setMode('talking', () => mouthAt(mouths, sound.currentTime - begin)); character.perform(text); }
+        if (mine.sources.length === 1) {
+          const time = () => sound.currentTime - begin; // the second of the speech that is heard now
+          setMode('talking', (ahead = 0) => mouthAt(mouths, time() + ahead)); character.perform(text, { time, end: () => complete ? length : 0, mouths: () => mouths });
+        }
       }
       if (kept && !kept.length) kept.push(...parts); // only a whole line is kept
       complete = true; finish();
@@ -179,6 +182,7 @@
 
   const TICK = 50, SPEECH = 100, INTERRUPT = 150, LONGEST = 15000, BEFORE = 400; // milliseconds
   const PAUSE = 500; // milliseconds of quiet before the words are sent. A child who goes on while they are being read is still heard as one, see watchCutIn
+  const EARLY = 150; // milliseconds of silence before the words are already sent, to be read during the rest of the pause. Thrown away if the child goes on
   const VOICE = 0.5; // how clear a voice must be, from 0 to 1. Higher ignores more noise, but may miss a soft voice
   const SOFTEST = 0.003; // the quietest sound that can be a child talking. Many microphones are soft, so noise is told by its pitch instead
   const READY = 'Just talk, I am listening'; // shown while Elvo waits for the child, so nobody looks for a button
@@ -228,12 +232,19 @@
       b.onclick = () => { if (!call?.connected) return; quiet(); wakeSound(); call.silent = 0; lessons.choose(key); };
       return b;
     }));
+    $('log').scrollTop = $('log').scrollHeight; // the chat box gets smaller or bigger with the board
+  }
+
+  // Closing the board also ends the lesson on it. An ordinary answer that only shows something there is still said to its end.
+  function closeBoard() {
+    if (lessons.teaching() || lessons.working()) quiet();
+    board(); if (call) { call.silent = 0; listen(); }
   }
 
   // Stops thinking, talking and listening.
   function quiet() {
     if (turn) { turn.abort(); turn = null; }
-    lessons?.stop(); ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
+    lessons?.stop(); dropEarly(ear); ear = null; holding = null; showHold(); dropCutIn(); stopSpeech(); setMode('idle');
   }
 
   function showHold() {
@@ -332,21 +343,25 @@
   function begin() { return { from: mic.length, spoken: 0, sure: 0, quiet: 0, age: 0, loud: 0, run: 0 }; }
   function startsNow(talk) { talk.from = Math.max(0, mic.length - BEFORE / 1000 * sound.sampleRate); } // a little earlier, for the first letter
 
-  // The tape from one place until now, as a WAV file. 16,000 samples a second are enough for speech.
-  function wav(from) {
+  // The tape from one place until now, as 16-bit samples behind `head` empty bytes. 16,000 samples a second are enough for speech.
+  function samples(from, head = 0) {
     const all = new Float32Array(mic.tape.reduce((sum, part) => sum + part.length, 0));
     let at = 0; for (const part of mic.tape) { all.set(part, at); at += part.length; }
-    const talk = all.subarray(Math.max(0, all.length - (mic.length - from)));
+    const talk = all.subarray(Math.max(0, all.length - (mic.length - from))), begin = mic.length - talk.length;
     const step = Math.max(1, Math.floor(sound.sampleRate / 16000)), rate = Math.round(sound.sampleRate / step), count = Math.floor(talk.length / step);
-    const file = new DataView(new ArrayBuffer(44 + count * 2));
+    const file = new DataView(new ArrayBuffer(head + count * 2));
+    for (let i = 0; i < count; i++) {
+      let sum = 0; for (let j = 0; j < step; j++) sum += talk[i * step + j];
+      file.setInt16(head + i * 2, Math.max(-1, Math.min(1, sum / step)) * 32767, true);
+    }
+    return { file, rate, count, next: begin + count * step }; // next is where the piece after it begins
+  }
+  function wav(from) {
+    const { file, rate, count } = samples(from, 44);
     const words = (place, text) => [...text].forEach((c, i) => file.setUint8(place + i, c.charCodeAt(0)));
     words(0, 'RIFF'); file.setUint32(4, 36 + count * 2, true); words(8, 'WAVEfmt '); file.setUint32(16, 16, true);
     file.setUint16(20, 1, true); file.setUint16(22, 1, true); file.setUint32(24, rate, true); file.setUint32(28, rate * 2, true);
     file.setUint16(32, 2, true); file.setUint16(34, 16, true); words(36, 'data'); file.setUint32(40, count * 2, true);
-    for (let i = 0; i < count; i++) {
-      let sum = 0; for (let j = 0; j < step; j++) sum += talk[i * step + j];
-      file.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sum / step)) * 32767, true);
-    }
     return new Blob([file], { type: 'audio/wav' });
   }
 
@@ -400,9 +415,44 @@
     } else if (cutIn && (cutIn.quiet += TICK) >= 300) dropCutIn(); // a click or a bump: talk on
   }
 
+  function read(talk, signal) { return post('api/listen', 'audio/wav', wav(talk.from), signal, { 'X-Language': tongue, 'X-Only': lang }); }
+
+  // Sends the words on while the child still speaks, so they are read almost at once after the last one. One piece goes after the other.
+  let canStream = false; // Inworld can do this. The other services get the whole sound at the end
+  function sendPiece(live, end = '') {
+    const { file, rate, next } = samples(live.at); live.at = next;
+    return post('api/listen', 'audio/pcm', file, live.stop.signal, { 'X-Talk': live.id, 'X-Part': live.part++, 'X-Rate': rate, 'X-Language': tongue, 'X-Only': lang, 'X-End': end });
+  }
+  function stream(talk) {
+    const live = talk.live ??= { id: crypto.randomUUID(), at: talk.from, part: 0, stop: new AbortController(), sending: null, failed: false };
+    if (live.sending || live.failed || live.part && mic.length - live.at < sound.sampleRate / 10) return;
+    live.sending = sendPiece(live).catch(() => { live.failed = true; }).finally(() => { live.sending = null; });
+  }
+  async function endStream(talk, live, signal) {
+    await live.sending;
+    if (!live.failed) try { return await sendPiece(live, 'yes'); } catch (error) { if (signal.aborted) throw error; }
+    if (signal.aborted || !mic) throw new Error('stopped');
+    return read(talk, signal); // it did not work, so the whole sound is sent
+  }
+  function readEarly(talk) {
+    const live = talk.live, stop = live?.stop || new AbortController(), words = live ? endStream(talk, live, stop.signal) : read(talk, stop.signal);
+    words.catch(() => {}); // handled in hear(), if it is still wanted then
+    talk.live = null; talk.early = { stop, words }; talk.tries = (talk.tries || 0) + 1;
+  }
+  function dropEarly(talk) {
+    talk?.early?.stop.abort();
+    if (talk?.live?.part) fetch('api/listen', { method: 'POST', headers: { 'Content-Type': 'audio/pcm', 'X-Talk': talk.live.id, 'X-Part': talk.live.part, 'X-Rate': 16000, 'X-End': 'drop' }, body: '' }).catch(() => {});
+    talk?.live?.stop.abort();
+    if (talk) talk.early = talk.live = null;
+  }
+
   async function hear(talk, held = false) {
     hearing = talk; lowerHand();
-    const heard = await step(signal => post('api/listen', 'audio/wav', wav(talk.from), signal, { 'X-Language': tongue, 'X-Only': lang }));
+    const heard = await step(signal => {
+      if (!talk.early) readEarly(talk);
+      signal.addEventListener('abort', () => dropEarly(talk));
+      return talk.early.words;
+    });
     if (hearing === talk) hearing = null;
     if (!heard) return;
     if (!heard.text) { listen(); if (held) note('I did not hear you. Please say it again.'); return; }
@@ -437,7 +487,7 @@
     call.silent += TICK;
     if (!(call.silent >= (lessons.working() ? WORKING : QUIET)[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
     const words = LINES.waiting[language()] || LINES.waiting.en;
-    ear = null; setMood('happy');
+    dropEarly(ear); ear = null; setMood('happy');
     await sayFixed(words[call.waits++]); listen();
   }
 
@@ -463,6 +513,10 @@
       if (++ear.run > 1) ear.quiet = 0; // one short blip of noise does not start the pause again
     } else { ear.run = 0; ear.quiet += TICK; }
     const enough = ear.spoken >= SPEECH;
+    // Real silence, not only no voice: the "s" at the end of "yes" has no pitch, but it must not be cut off.
+    ear.still = level > Math.max(SOFTEST, mic.floor * 2.5) ? 0 : (ear.still || 0) + TICK;
+    if (!ear.still && ear.early) dropEarly(ear); // the child goes on
+    if (enough && !ear.early && (ear.tries || 0) < 3) { if (ear.still >= EARLY) readEarly(ear); else if (canStream) stream(ear); }
     if (enough && (ear.quiet >= PAUSE || ear.age >= LONGEST)) { const mine = ear; ear = null; return hear(mine); }
     if (!enough && ear.quiet >= PAUSE) ear.spoken = 0; // a click or a bump
     if (!ear.spoken) { ear.age = 0; if (!raised) waiting(); }
@@ -639,12 +693,12 @@
     if (call?.connected) { quiet(); listen(); }
   }
 
-  function typing(open) { $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); if (open) $('question').focus(); }
+  function typing(open) { $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); if (open) { $('log').scrollTop = $('log').scrollHeight; $('question').focus(); } }
   function mute() {
     if (!mic) return note('The microphone is off. Allow it in your browser and call again.');
     mic.muted = !mic.muted; mic.stream.getTracks().forEach(track => { track.enabled = !mic.muted; });
     $('mute').setAttribute('aria-pressed', String(mic.muted));
-    if (mic.muted) { lowerHand(); if (ear || holding) { ear = null; holding = null; showHold(); setMode('idle'); } } else listen();
+    if (mic.muted) { lowerHand(); if (ear || holding) { dropEarly(ear); ear = null; holding = null; showHold(); setMode('idle'); } } else listen();
   }
   function interrupt() { if (call && (speech || turn || lessons.teaching())) { quiet(); listen(); } }
 
@@ -658,6 +712,7 @@
 
   // The character is chosen when a call starts, and on the test page. Rive is loaded with the page, the others when they are first needed.
   const MODELS = {
+    rive: { canvas: 'character', label: 'Rive character', load: () => createCharacter($('character')) },
     blender: { canvas: 'mascot', label: 'Blender character', load: () => import('./blender/character3d.js').then(file => file.createCharacter3D($('mascot'), characterWords)) },
     '3d': { canvas: 'elvo3d', label: 'still 3D character', load: () => import('./elvo/character3d.js').then(file => file.createCharacter3D($('elvo3d'))) },
   };
@@ -683,8 +738,8 @@
     }
     note();
     if (name === shown) return true;
-    stopTour(); stopSpeech(); setMode('idle'); character.show?.(false); // the one that leaves comes to rest
-    for (const [key, { canvas }] of Object.entries(MODELS)) $(canvas).hidden = key !== name; // before show(), which measures it
+    stopTour(); quiet(); character.show?.(false); // the one that leaves comes to rest
+    for (const [key, { canvas }] of Object.entries(MODELS)) $(canvas).hidden = key !== name && key !== 'rive'; // before show(), which measures it. Rive only turns invisible
     $('stage').classList.toggle('blender', name === 'blender'); $('stage').classList.toggle('still', name === '3d');
     character = ready[name]; shown = name; character.show?.(true);
     gestureButtons(); setMode('idle'); setMood(mood);
@@ -723,17 +778,21 @@
     .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, { words: {}, lessons: [] }]);
   lessons = createLessons({
     lines: LINES, words: WORDS, show: drawBoard, listen,
-    say: text => { ear = null; return sayFixed(text); },
+    say: text => { dropEarly(ear); ear = null; return sayFixed(text); },
     gesture: name => { setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); },
   });
+  canStream = Boolean(status.live);
   if (status.languages?.length) languages = status.languages.filter(code => OWN[code]);
   let before; try { before = localStorage.getItem('language'); } catch { /* not allowed */ }
   lang = [before, navigator.language.slice(0, 2), 'en'].find(code => languages.includes(code)) || languages[0];
   addButtons('language', Object.fromEntries(languages.map(code => [code, OWN[code]])), code => { setLanguage(code); if (!character) return; inviting++; stopSpeech(); line = 0; wakeSound(); clicked = true; invite(0.2); });
   for (const b of $('language').children) b.lang = b.dataset.name;
   $('language').hidden = languages.length < 2; showTongue(); $('tongue').onclick = nextLanguage;
-  const only = { true: 'rive', false: 'blender' }[status.riva_animation];
+  let only = { true: 'rive', false: 'blender' }[status.riva_animation];
   $('engine').parentElement.hidden = Boolean(only);
+  const SHOW_NAME = false; // true shows the name of the character in the bottom right corner, and a tap on it changes the character
+  const nameIt = () => { $('which').textContent = { rive: 'Riva', blender: 'blender' }[only] || ''; $('which').hidden = !SHOW_NAME || !only; }; // to compare the two
+  nameIt();
   try {
     if (only === 'blender') {
       $('stage').classList.add('blender'); $('mascot').hidden = false;
@@ -749,11 +808,21 @@
 
   $('start').onclick = only ? () => startCall() : choose; $('start').disabled = false;
   for (const b of document.querySelectorAll('#choose [data-name]')) b.onclick = () => { picked = b.dataset.name; wakeSound(); $('choose').close(); };
+  // A tap on the name changes to the other character until the page is reloaded, also during a call.
+  $('which').onclick = async () => {
+    if (call && !call.connected) return; // the ringing picture is fitted to the face of this one
+    const next = only === 'rive' ? 'blender' : 'rive';
+    inviting++; wakeSound(); $('which').disabled = $('start').disabled = true;
+    if (await useEngine(next)) { only = next; nameIt(); }
+    $('which').disabled = $('start').disabled = false;
+    if (call) listen(); else if ($('stage').dataset.view === 'home') invite(0.5);
+  };
   $('choose-cancel').onclick = () => $('choose').close();
   $('choose').onclose = chosen;
   $('end').onclick = endCall; $('mute').onclick = mute;
   $('type').onclick = () => typing($('typing').hidden);
   $('zoom').onclick = zoom;
+  $('close-board').onclick = closeBoard;
   $('learn').onclick = pickLesson; for (const name of ['aloud', 'next']) $(name).onclick = () => { if (!call?.connected) return; if (!lessons.teaching()) quiet(); wakeSound(); lessons[name](); }; $('learn').hidden = !LESSONS.length;
   $('lessons-cancel').onclick = () => $('lessons').close();
   $('lessons').onclose = () => { if ($('lessons').returnValue !== 'picked') listen(); };
